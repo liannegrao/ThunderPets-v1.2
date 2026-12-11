@@ -1,13 +1,40 @@
-import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
+
+import {
+  Component,
+  HostListener,
+  OnDestroy,
+  OnInit
+} from '@angular/core';
+
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
-import { AuthService, Usuario } from '../../services/auth.service';
-import { AdocaoService, SolicitacaoAdocao } from '../../services/adocao.service';
-import { Subject } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
-import { SlicePipe } from '@angular/common';
 
-interface PetCadastrado {
+import {
+  AuthService,
+  Usuario
+} from '../../services/auth.service';
+
+import {
+  PetsService,
+  Pet
+} from '../../services/pets.service';
+
+import {
+  AdocaoService,
+  SolicitacaoAdocao
+} from '../../services/adocao.service';
+
+import {
+  Subject,
+  takeUntil,
+  finalize
+} from 'rxjs';
+
+// =====================================
+// INTERFACE DO ANIMAL
+// =====================================
+
+interface PetDoador {
   id: number;
   nome: string;
   especie: string;
@@ -15,13 +42,25 @@ interface PetCadastrado {
   porte: string;
   energia: string;
   foto: string;
-  foto_url?: string; // URL do Cloudinary
-  status: 'disponivel' | 'adotado' | 'em_analise';
+  foto_url?: string;
+
+  status:
+    | 'disponivel'
+    | 'adotado'
+    | 'em_analise'
+    | 'pendente'
+    | 'aprovado'
+    | 'rejeitado'
+    | 'desconhecido';
+
   dataCadastro: string;
-  interessantes?: number;
   descricao: string;
   localizacao: string;
 }
+
+// =====================================
+// INTERFACE DOS INTERESSADOS
+// =====================================
 
 interface UsuarioInteressado {
   id: string;
@@ -31,20 +70,55 @@ interface UsuarioInteressado {
   dataInteresse: string;
 }
 
+// =====================================
+// COMPONENTE
+// =====================================
+
 @Component({
   selector: 'app-painel-doador',
+  standalone: true,
   imports: [CommonModule],
   templateUrl: './painel-doador.component.html',
   styleUrl: './painel-doador.component.css'
 })
-// Componente para gerenciar o painel do doador de pets
-export class PainelDoadorComponent implements OnInit, OnDestroy {
+
+export class PainelDoadorComponent
+  implements OnInit, OnDestroy {
+
+  // =====================================
+  // VARIÁVEIS
+  // =====================================
+
   public currentUser: Usuario | null = null;
-  public meusPets: PetCadastrado[] = [];
+
+  public meusPets: PetDoador[] = [];
+
   public solicitacoes: SolicitacaoAdocao[] = [];
-  public selectedPet: PetCadastrado | null = null;
+
+  public selectedPet: PetDoador | null = null;
+
   public interessados: UsuarioInteressado[] = [];
+
   public showInteressados = false;
+
+  public isLoading = false;
+
+  public isLoadingSolicitacoes = false;
+
+  public erroMensagem = '';
+
+  public erroSolicitacoes = '';
+
+  private destroy$ = new Subject<void>();
+
+  private sessaoAlterada$ = new Subject<void>();
+
+  private excluindoIds = new Set<number>();
+
+  // =====================================
+  // ESTATÍSTICAS
+  // =====================================
+
   public stats = {
     totalPets: 0,
     petsDisponiveis: 0,
@@ -52,194 +126,712 @@ export class PainelDoadorComponent implements OnInit, OnDestroy {
     totalSolicitacoes: 0
   };
 
-  private destroy$ = new Subject<void>();
-
   constructor(
     private authService: AuthService,
+    private petsService: PetsService,
     private adocaoService: AdocaoService,
     private router: Router
   ) {}
 
+  // =====================================
+  // INICIALIZAÇÃO
+  // =====================================
+
   ngOnInit(): void {
-    // Verificar se usuário está logado
+
     this.authService.currentUser$
       .pipe(takeUntil(this.destroy$))
       .subscribe(user => {
+
+        this.sessaoAlterada$.next();
+
         this.currentUser = user;
-        if (!user) {
-          this.router.navigate(['/'], { queryParams: { login: 'required' } });
-          return;
-        }
-        this.carregarMeusPets();
-        this.carregarSolicitacoes();
+
+        this.meusPets = [];
+        this.solicitacoes = [];
+
+        this.erroMensagem = '';
+        this.erroSolicitacoes = '';
+
+        this.isLoading = false;
+        this.isLoadingSolicitacoes = false;
+
+        this.fecharModal();
+
         this.atualizarEstatisticas();
+
+        if (!user) {
+
+          this.router.navigate(['/auth'], {
+            queryParams: {
+              returnUrl: '/meu-painel'
+            }
+          });
+
+          return;
+
+        }
+
+        if (user.role !== 'doador') {
+
+          this.router.navigate([
+            this.authService.getPanelRoute(user.role)
+          ]);
+
+          return;
+
+        }
+
+        this.carregarMeusPets();
+
+        this.carregarSolicitacoes();
+
       });
+
   }
 
   ngOnDestroy(): void {
+
+    this.sessaoAlterada$.next();
+    this.sessaoAlterada$.complete();
+
     this.destroy$.next();
     this.destroy$.complete();
+
   }
 
-  carregarSolicitacoes(): void {
-    this.adocaoService.solicitacoes$
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(solicitacoes => {
-        if (!this.currentUser || this.meusPets.length === 0) {
-          this.solicitacoes = [];
+  // =====================================
+  // CARREGAR ANIMAIS DO DOADOR
+  // GET /api/Pets/meus
+  // =====================================
+
+  carregarMeusPets(): void {
+
+    const usuario = this.currentUser;
+
+    if (!usuario || usuario.role !== 'doador') {
+      return;
+    }
+
+    if (this.isLoading) {
+      return;
+    }
+
+    this.isLoading = true;
+
+    this.erroMensagem = '';
+
+    this.petsService.loadMeusPets()
+      .pipe(
+        takeUntil(this.destroy$),
+        takeUntil(this.sessaoAlterada$),
+
+        finalize(() => {
+          this.isLoading = false;
+        })
+      )
+      .subscribe({
+
+        next: (pets: Pet[]) => {
+
+          if (this.currentUser !== usuario) {
+            return;
+          }
+
+          this.meusPets = pets.map(pet => ({
+
+            id: pet.id,
+
+            nome: pet.nome,
+
+            especie: pet.especie,
+
+            raca: pet.raca,
+
+            porte: pet.porte,
+
+            energia: pet.energia,
+
+            foto:
+              pet.foto_url ||
+              pet.foto ||
+              '/img/THUNDERPETS (4) (1).png',
+
+            foto_url: pet.foto_url,
+
+            status: this.normalizarStatus(
+              pet.status,
+              pet.adotado
+            ),
+
+            dataCadastro:
+              pet.dataCadastro || '',
+
+            descricao:
+              pet.descricao || '',
+
+            localizacao:
+              pet.localizacao || ''
+
+          }));
+
           this.atualizarEstatisticas();
+
+          console.log(
+            'Animais do doador carregados:',
+            this.meusPets.length
+          );
+
+        },
+
+        error: error => {
+
+          console.error(
+            'Erro ao carregar animais:',
+            error
+          );
+
+          this.meusPets = [];
+
+          this.erroMensagem =
+            'Não foi possível carregar seus animais.';
+
+          this.atualizarEstatisticas();
+
+        }
+
+      });
+
+  }
+
+  // =====================================
+  // NORMALIZAR STATUS
+  // =====================================
+
+  private normalizarStatus(
+    status: string | undefined,
+    adotado: boolean
+  ): PetDoador['status'] {
+
+    if (adotado) {
+      return 'adotado';
+    }
+
+    switch (status) {
+
+      case 'pendente':
+      case 'aprovado':
+      case 'rejeitado':
+      case 'adotado':
+      case 'disponivel':
+      case 'em_analise':
+
+        return status;
+
+      default:
+
+        return 'desconhecido';
+
+    }
+
+  }
+
+  // =====================================
+  // CARREGAR SOLICITAÇÕES DE ADOÇÃO
+  // GET /api/Adocao/meus-pets
+  // =====================================
+
+  carregarSolicitacoes(): void {
+
+    const usuario = this.currentUser;
+
+    if (!usuario || usuario.role !== 'doador') {
+      return;
+    }
+
+    if (this.isLoadingSolicitacoes) {
+      return;
+    }
+
+    this.isLoadingSolicitacoes = true;
+
+    this.erroSolicitacoes = '';
+
+    this.adocaoService.getMeusPetsSolicitacoes()
+      .pipe(
+
+        takeUntil(this.destroy$),
+
+        takeUntil(this.sessaoAlterada$),
+
+        finalize(() => {
+          this.isLoadingSolicitacoes = false;
+        })
+
+      )
+      .subscribe({
+
+        next: solicitacoes => {
+
+          if (this.currentUser !== usuario) {
+            return;
+          }
+
+          // O backend retorna somente solicitações
+          // relacionadas aos animais deste doador.
+
+          this.solicitacoes = [...solicitacoes]
+            .sort((a, b) =>
+              new Date(b.data).getTime() -
+              new Date(a.data).getTime()
+            );
+
+          if (this.selectedPet) {
+
+            this.interessados =
+              this.carregarInteressados(
+                this.selectedPet.id
+              );
+
+          }
+
+          this.atualizarEstatisticas();
+
+        },
+
+        error: error => {
+
+          console.error(
+            'Erro ao carregar solicitações:',
+            error
+          );
+
+          this.solicitacoes = [];
+
+          this.interessados = [];
+
+          this.erroSolicitacoes =
+            'Não foi possível carregar as solicitações.';
+
+          this.atualizarEstatisticas();
+
+        }
+
+      });
+
+  }
+
+  // =====================================
+  // ATUALIZAR DADOS DO PAINEL
+  // =====================================
+
+  atualizarPainel(): void {
+
+    this.carregarMeusPets();
+
+    this.carregarSolicitacoes();
+
+  }
+
+  // Atualizar ao retornar para a janela do navegador
+
+  @HostListener('window:focus')
+  onWindowFocus(): void {
+
+    if (this.currentUser?.role === 'doador') {
+
+      this.atualizarPainel();
+
+    }
+
+  }
+
+  // =====================================
+  // VISUALIZAR INTERESSADOS
+  // =====================================
+
+  verInteressados(pet: PetDoador): void {
+
+    this.selectedPet = pet;
+
+    this.interessados =
+      this.carregarInteressados(pet.id);
+
+    this.showInteressados = true;
+
+    this.carregarSolicitacoes();
+
+  }
+
+  private carregarInteressados(
+    petId: number
+  ): UsuarioInteressado[] {
+
+    const interessados =
+      new Map<string, UsuarioInteressado>();
+
+    this.solicitacoes
+
+      .filter(s =>
+        s.petId === petId &&
+        (
+          s.status === 'pendente' ||
+          s.status === 'aprovada'
+        )
+      )
+
+      .forEach(s => {
+
+        const usuario = s.solicitante;
+
+        if (!usuario || usuario.id == null) {
           return;
         }
 
-        const meusPetsIds = this.meusPets.map(pet => pet.id);
+        const id = String(usuario.id);
 
-        this.solicitacoes = solicitacoes
-          .filter(s => meusPetsIds.includes(s.pet.id))
-          .sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime()); // Ordena da mais recente para a mais antiga
+        if (interessados.has(id)) {
+          return;
+        }
 
-        this.atualizarEstatisticas();
-        console.log(`💌 ${this.solicitacoes.length} solicitações de adoção encontradas para os pets de ${this.currentUser.nome}`);
+        interessados.set(id, {
+
+          id,
+
+          nome: usuario.nome,
+
+          email: '',
+
+          telefone: '',
+
+          dataInteresse:
+            new Date(s.data).toISOString()
+
+        });
+
       });
+
+    return Array.from(interessados.values());
+
   }
 
-  // Carregar pets cadastrados pelo usuário atual
-  carregarMeusPets(): void {
-    if (!this.currentUser) return;
+  // =====================================
+  // EDITAR ANIMAL
+  // =====================================
 
-    try {
-      const petsCadastrados = JSON.parse(localStorage.getItem('petsCadastrados') || '[]');
+  editarPet(pet: PetDoador): void {
 
-      // Filtrar apenas pets do usuário atual (usando email como identificador)
-      this.meusPets = petsCadastrados
-        .filter((pet: any) => pet.usuarioEmail === this.currentUser!.email)
-        .map((pet: any) => ({
-          id: pet.id,
-          nome: pet.nome,
-          especie: pet.especie,
-          raca: pet.raca,
-          porte: pet.porte,
-          energia: pet.energia,
-          foto: pet.foto || '/img/THUNDERPETS (4) (1).png',
-          foto_url: pet.foto_url, // URL do Cloudinary se disponível
-          status: pet.status || 'disponivel',
-          dataCadastro: pet.dataCadastro,
-          descricao: pet.descricao,
-          localizacao: pet.localizacao
-        }));
+    if (pet.status === 'adotado') {
 
-      console.log(`🐕 ${this.meusPets.length} pets encontrados para ${this.currentUser.nome}`);
-    } catch (error) {
-      console.error('Erro carregando pets:', error);
-      this.meusPets = [];
+      alert(
+        'Animais adotados não podem ser editados.'
+      );
+
+      return;
+
     }
-  }
 
-  // Ver interessados em um pet
-  verInteressados(pet: PetCadastrado): void {
-    this.selectedPet = pet;
-    this.interessados = this.carregarInteressados(pet.id);
-    this.showInteressados = true;
-  }
-
-  // Simulando interessados (baseado em localStorage fictício)
-  private carregarInteressados(petId: number): UsuarioInteressado[] {
-    // Em um sistema real, isso viria do backend
-    const mockInteressados: UsuarioInteressado[] = [
-      {
-        id: '1',
-        nome: 'Maria Silva',
-        email: 'maria@email.com',
-        telefone: '(11) 99999-1111',
-        dataInteresse: new Date().toISOString()
-      },
-      {
-        id: '2',
-        nome: 'João Santos',
-        email: 'joao@email.com',
-        telefone: '(11) 99999-2222',
-        dataInteresse: new Date().toISOString()
-      }
-    ];
-
-    return this.selectedPet?.interessantes ? mockInteressados.slice(0, this.selectedPet.interessantes) : [];
-  }
-
-  // Editar informações do pet
-  editarPet(pet: PetCadastrado): void {
     this.router.navigate(['/cadastrar-pet'], {
-      queryParams: { edit: 'true', id: pet.id }
+
+      queryParams: {
+
+        edit: 'true',
+
+        id: pet.id
+
+      }
+
     });
+
   }
 
-  // Removido: Marcar como adotado - só mediadores podem fazer isso
-  // Os doadores só podem cadastrar e editar informações básicas dos pets
+  // =====================================
+  // EXCLUIR ANIMAL
+  // DELETE /api/Pets/{id}
+  // =====================================
 
-  // Adicionar novo pet
+  excluirPet(pet: PetDoador): void {
+
+    const usuario = this.currentUser;
+
+    if (!usuario || usuario.role !== 'doador') {
+      return;
+    }
+
+    if (pet.status === 'adotado') {
+
+      alert(
+        'Animais adotados devem permanecer no histórico.'
+      );
+
+      return;
+
+    }
+
+    if (this.excluindoIds.has(pet.id)) {
+      return;
+    }
+
+    if (!confirm(`Deseja excluir ${pet.nome}?`)) {
+      return;
+    }
+
+    this.excluindoIds.add(pet.id);
+
+    this.petsService.deletePet(pet.id)
+      .pipe(
+
+        takeUntil(this.destroy$),
+
+        takeUntil(this.sessaoAlterada$),
+
+        finalize(() => {
+
+          this.excluindoIds.delete(pet.id);
+
+        })
+
+      )
+      .subscribe({
+
+        next: () => {
+
+          if (this.currentUser !== usuario) {
+            return;
+          }
+
+          this.meusPets = this.meusPets.filter(
+            p => p.id !== pet.id
+          );
+
+          this.atualizarEstatisticas();
+
+          alert('Animal excluído com sucesso!');
+
+          this.atualizarPainel();
+
+        },
+
+        error: error => {
+
+          console.error(
+            'Erro ao excluir animal:',
+            error
+          );
+
+          alert(
+
+            error.error?.mensagem ||
+
+            error.error?.error ||
+
+            'Não foi possível excluir o animal.'
+
+          );
+
+        }
+
+      });
+
+  }
+
+  // =====================================
+  // ADICIONAR NOVO ANIMAL
+  // =====================================
+
   adicionarNovoPet(): void {
+
     this.router.navigate(['/cadastrar-pet']);
+
   }
 
-  // Fechar modal de interessados
+  // =====================================
+  // FECHAR MODAL
+  // =====================================
+
   fecharModal(): void {
+
     this.showInteressados = false;
+
     this.selectedPet = null;
+
+    this.interessados = [];
+
   }
 
   @HostListener('document:keydown.escape')
+
   onEscape(): void {
+
     if (this.showInteressados) {
+
       this.fecharModal();
+
     }
+
   }
 
-  // Formatação de data
-  formatarData(dataISO: string): string {
+  // =====================================
+  // FORMATAR DATA
+  // =====================================
+
+  formatarData(dataISO: string | Date): string {
+
+    if (!dataISO) {
+
+      return 'Não informada';
+
+    }
+
     const data = new Date(dataISO);
+
+    if (Number.isNaN(data.getTime())) {
+
+      return 'Não informada';
+
+    }
+
     return data.toLocaleDateString('pt-BR');
+
   }
 
-  // Status badge
-  getStatusBadge(status: string): { text: string, class: string } {
-    switch (status) {
-      // Status do Pet
-      case 'disponivel':
-        return { text: 'Disponível', class: 'status-disponivel' };
-      case 'adotado':
-        return { text: 'Adotado', class: 'status-adotado' };
-      case 'em_analise':
-        return { text: 'Em Análise', class: 'status-analise' };
+  // =====================================
+  // STATUS DOS ANIMAIS E SOLICITAÇÕES
+  // =====================================
 
-      // Status da Solicitação de Adoção
+  getStatusBadge(
+    status: string
+  ): { text: string; class: string } {
+
+    switch (status) {
+
+      case 'disponivel':
+
+        return {
+          text: 'Disponível',
+          class: 'status-disponivel'
+        };
+
+      case 'aprovado':
+
+        return {
+          text: 'Aprovado',
+          class: 'status-disponivel'
+        };
+
+      case 'adotado':
+
+        return {
+          text: 'Adotado',
+          class: 'status-adotado'
+        };
+
+      case 'em_analise':
       case 'pendente':
-        return { text: 'Pendente', class: 'status-analise' }; // Reutilizando a cor amarela
+
+        return {
+          text: 'Aguardando aprovação',
+          class: 'status-analise'
+        };
+
+      case 'rejeitado':
+
+        return {
+          text: 'Rejeitado',
+          class: 'status-adotado'
+        };
+
       case 'aprovada':
-        return { text: 'Aprovada', class: 'status-disponivel' }; // Reutilizando a cor verde
+
+        return {
+          text: 'Aprovada',
+          class: 'status-disponivel'
+        };
+
       case 'rejeitada':
-        return { text: 'Rejeitada', class: 'status-adotado' }; // Reutilizando a cor vermelha/rosa
+
+        return {
+          text: 'Rejeitada',
+          class: 'status-adotado'
+        };
 
       default:
-        return { text: status, class: 'status-default' };
+
+        return {
+          text: 'Não informado',
+          class: 'status-default'
+        };
+
     }
+
   }
 
-  // Estatísticas das solicitações
+  // =====================================
+  // ESTATÍSTICAS DAS SOLICITAÇÕES
+  // =====================================
+
   getSolicitacoesStats() {
+
     return {
-      pendentes: this.solicitacoes.filter(s => s.status === 'pendente').length,
-      aprovadas: this.solicitacoes.filter(s => s.status === 'aprovada').length,
-      rejeitadas: this.solicitacoes.filter(s => s.status === 'rejeitada').length
+
+      pendentes:
+
+        this.solicitacoes.filter(
+          s => s.status === 'pendente'
+        ).length,
+
+      aprovadas:
+
+        this.solicitacoes.filter(
+          s => s.status === 'aprovada'
+        ).length,
+
+      rejeitadas:
+
+        this.solicitacoes.filter(
+          s => s.status === 'rejeitada'
+        ).length
+
     };
+
   }
+
+  // =====================================
+  // ATUALIZAR ESTATÍSTICAS
+  // =====================================
 
   atualizarEstatisticas(): void {
-    this.stats.totalPets = this.meusPets.length;
-    this.stats.petsDisponiveis = this.meusPets.filter(p => p.status === 'disponivel').length;
-    this.stats.petsAdotados = this.meusPets.filter(p => p.status === 'adotado').length;
-    this.stats.totalSolicitacoes = this.solicitacoes.length;
+
+    this.stats.totalPets =
+      this.meusPets.length;
+
+    this.stats.petsDisponiveis =
+      this.meusPets.filter(pet =>
+        pet.status === 'aprovado' ||
+        pet.status === 'disponivel'
+      ).length;
+
+    this.stats.petsAdotados =
+      this.meusPets.filter(pet =>
+        pet.status === 'adotado'
+      ).length;
+
+    this.stats.totalSolicitacoes =
+      this.solicitacoes.length;
+
   }
 
-  // Formatar telefone para WhatsApp (remover caracteres não numéricos)
-  formatarTelefone(telefone: string): string {
-    return telefone.replace(/[^\d]/g, '');
+  // =====================================
+  // FORMATAR TELEFONE
+  // =====================================
+
+  formatarTelefone(
+    telefone: string
+  ): string {
+
+    return (telefone || '')
+      .replace(/[^\d]/g, '');
+
   }
+
 }

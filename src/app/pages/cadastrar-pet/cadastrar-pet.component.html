@@ -1,13 +1,26 @@
-<!-- ===== CABEÇALHO DA PAGINA ===== -->
+
+<!-- ===== CABEÇALHO DA PÁGINA ===== -->
 <header class="cadastrar-pet-header">
   <div class="container">
     <div class="header-content">
       <div class="header-text">
-        <h1>{{ isEditMode ? 'Editar pet' : 'Cadastrar pet para adoção' }}</h1>
-        <p>{{ isEditMode ? 'Atualize as informações do seu pet' : 'Preencha as informações e encontre um lar amoroso para seu pet' }}</p>
+        <h1>
+          {{ isEditMode ? 'Editar pet' : 'Cadastrar pet para adoção' }}
+        </h1>
+
+        <p>
+          {{ isEditMode
+            ? 'Atualize as informações do seu pet'
+            : 'Preencha as informações e encontre um lar amoroso para seu pet' }}
+        </p>
       </div>
+
       <div class="header-actions">
-        <button class="btn-cancel" (click)="cancelCadastro()">
+        <button
+          type="button"
+          class="btn-cancel"
+          (click)="cancelCadastro()"
+          [disabled]="isSaving">
           Cancelar
         </button>
       </div>
@@ -15,400 +28,630 @@
   </div>
 </header>
 
-<!-- ===== PROGRESS INDICATOR ===== -->
+<!-- ===== INDICADOR DE PROGRESSO ===== -->
 <section class="progress-section">
   <div class="container">
     <div class="progress-container">
+
       <div class="progress-bar">
-        <div class="progress-fill" [style.width.%]="getProgressPercentage()"></div>
+        <div
+          class="progress-fill"
+          [style.width.%]="getProgressPercentage()">
+        </div>
       </div>
 
       <div class="progress-steps">
-        <div class="step" [class.active]="currentStep >= 1" [class.completed]="currentStep > 1">
+
+        <div
+          class="step"
+          [class.active]="currentStep >= 1"
+          [class.completed]="currentStep > 1">
+
           <div class="step-number">1</div>
           <div class="step-label">Dados Básicos</div>
         </div>
-        <div class="step" [class.active]="currentStep >= 2" [class.completed]="currentStep > 2">
+
+        <div
+          class="step"
+          [class.active]="currentStep >= 2"
+          [class.completed]="currentStep > 2">
+
           <div class="step-number">2</div>
           <div class="step-label">Saúde & Temperamento</div>
         </div>
-        <div class="step" [class.active]="currentStep >= 3" [class.completed]="currentStep > 3">
+
+        <div
+          class="step"
+          [class.active]="currentStep >= 3"
+          [class.completed]="currentStep > 3">
+
           <div class="step-number">3</div>
-          <div class="step-label">Fotos & Contato</div>
+          <div class="step-label">Fotos & Localização</div>
         </div>
+
       </div>
     </div>
   </div>
 </section>
 
-<!-- ===== FORM CONTEUDO ===== -->
+<!-- ===== CONTEÚDO DO FORMULÁRIO ===== -->
 <main class="main-content">
   <div class="container">
     <div class="form-card">
 
       <!-- ===== ETAPA 1: DADOS BÁSICOS ===== -->
       <div class="form-step" *ngIf="currentStep === 1">
+
         <div class="step-header">
           <h2>Informações básicas do pet</h2>
           <p>Conte-nos sobre seu amigo de quatro patas</p>
+
+          <div *ngIf="isLoadingPet" class="loading-message">
+            Carregando dados do pet para edição...
+          </div>
         </div>
 
         <form [formGroup]="petForm" class="step-form">
+
           <div class="form-row">
+
+            <!-- NOME -->
             <div class="form-group">
               <label for="nome">Nome do Pet *</label>
+
               <input
                 type="text"
                 id="nome"
                 formControlName="nome"
                 placeholder="Ex: Luna, Thor, Mimi..."
-                [class.error]="petForm.get('nome')?.invalid && petForm.get('nome')?.touched"
-              >
-              <div class="field-error" *ngIf="petForm.get('nome')?.invalid && petForm.get('nome')?.touched">
-                <div *ngIf="petForm.get('nome')?.errors?.['required']">Nome é obrigatório</div>
-                <div *ngIf="petForm.get('nome')?.errors?.['minlength']">Nome deve ter pelo menos 2 caracteres</div>
+                [class.error]="petForm.get('nome')?.invalid && petForm.get('nome')?.touched">
+
+              <div
+                class="field-error"
+                *ngIf="petForm.get('nome')?.invalid && petForm.get('nome')?.touched">
+
+                {{ getFieldError('nome') }}
               </div>
             </div>
 
+            <!-- ESPÉCIE -->
             <div class="form-group">
               <label for="especie">Espécie *</label>
-              <select id="especie" formControlName="especie" (change)="getEspecieIcon()">
-                <option value="" disabled>Selecione uma espécie</option>
-                <option *ngFor="let especie of especiesDisponiveis" [value]="especie.value">
+
+              <select id="especie" formControlName="especie">
+
+                <option value="" disabled>
+                  Selecione uma espécie
+                </option>
+
+                <option
+                  *ngFor="let especie of especiesDisponiveis"
+                  [value]="especie.value">
+
                   {{ especie.icon }} {{ especie.label }}
                 </option>
+
               </select>
-              <div class="field-error" *ngIf="petForm.get('especie')?.invalid && petForm.get('especie')?.touched">
+
+              <div
+                class="field-error"
+                *ngIf="petForm.get('especie')?.invalid && petForm.get('especie')?.touched">
+
                 Espécie é obrigatória
               </div>
             </div>
+
           </div>
 
           <div class="form-row">
+
+            <!-- RAÇA -->
             <div class="form-group">
               <label for="raca">Raça *</label>
+
               <input
                 type="text"
                 id="raca"
                 formControlName="raca"
                 placeholder="Ex: Golden Retriever, SRD, Maltês..."
-                [class.error]="petForm.get('raca')?.invalid && petForm.get('raca')?.touched"
-              >
-              <div class="field-error" *ngIf="petForm.get('raca')?.invalid && petForm.get('raca')?.touched">
-                Raça é obrigatória
+                [class.error]="petForm.get('raca')?.invalid && petForm.get('raca')?.touched">
+
+              <div
+                class="field-error"
+                *ngIf="petForm.get('raca')?.invalid && petForm.get('raca')?.touched">
+
+                {{ getFieldError('raca') }}
               </div>
             </div>
 
+            <!-- IDADE -->
             <div class="form-group">
-              <label for="idade">Idade *</label>
+              <label for="idade">Idade (opcional)</label>
+
               <div class="input-group">
+
                 <input
                   type="number"
                   id="idade"
                   formControlName="idade"
                   min="0"
-                  max="30"
-                  [class.error]="petForm.get('idade')?.invalid && petForm.get('idade')?.touched"
-                >
+                  max="600"
+                  placeholder="Não informada"
+                  [class.error]="petForm.get('idade')?.invalid && petForm.get('idade')?.touched">
+
                 <select formControlName="unidade_idade">
                   <option value="meses">meses</option>
                   <option value="anos">anos</option>
                 </select>
+
               </div>
-              <div class="field-error" *ngIf="petForm.get('idade')?.invalid && petForm.get('idade')?.touched">
-                Idade é obrigatória
+
+              <div
+                class="field-error"
+                *ngIf="petForm.get('idade')?.invalid && petForm.get('idade')?.touched">
+
+                {{ getFieldError('idade') }}
               </div>
             </div>
+
           </div>
 
           <div class="form-row">
+
+            <!-- PORTE -->
             <div class="form-group">
               <label>Porte *</label>
+
               <div class="option-grid">
+
                 <button
                   type="button"
                   *ngFor="let porte of portesDisponiveis"
                   class="option-card"
                   [class.selected]="petForm.get('porte')?.value === porte.value"
-                  [attr.aria-pressed]="petForm.get('porte')?.value === porte.value ? 'true' : 'false'"
-                  (click)="petForm.get('porte')?.setValue(porte.value)"
-                >
-                  <span class="option-icon" aria-hidden="true">{{ porte.icon }}</span>
-                  <span class="option-text">{{ porte.label }}</span>
+                  [attr.aria-pressed]="petForm.get('porte')?.value === porte.value"
+                  (click)="petForm.get('porte')?.setValue(porte.value)">
+
+                  <span class="option-icon" aria-hidden="true">
+                    {{ porte.icon }}
+                  </span>
+
+                  <span class="option-text">
+                    {{ porte.label }}
+                  </span>
+
                 </button>
+
               </div>
-              <div class="field-error" *ngIf="petForm.get('porte')?.invalid && petForm.get('porte')?.touched">
+
+              <div
+                class="field-error"
+                *ngIf="petForm.get('porte')?.invalid && petForm.get('porte')?.touched">
+
                 Porte é obrigatório
               </div>
             </div>
 
+            <!-- GÊNERO -->
             <div class="form-group">
-              <label>Gênero *</label>
-              <div class="option-grid">
+              <label>Gênero</label>
+
+              <div class="option-grid disabled">
+
                 <button
                   type="button"
                   class="option-card"
-                  [class.selected]="petForm.get('genero')?.value === 'macho'"
-                  [attr.aria-pressed]="petForm.get('genero')?.value === 'macho' ? 'true' : 'false'"
-                  (click)="petForm.get('genero')?.setValue('macho')"
-                >
+                  [disabled]="true">
+
                   <span class="option-icon" aria-hidden="true">♂️</span>
                   <span class="option-text">Macho</span>
+
                 </button>
+
                 <button
                   type="button"
                   class="option-card"
-                  [class.selected]="petForm.get('genero')?.value === 'femea'"
-                  [attr.aria-pressed]="petForm.get('genero')?.value === 'femea' ? 'true' : 'false'"
-                  (click)="petForm.get('genero')?.setValue('femea')"
-                >
+                  [disabled]="true">
+
                   <span class="option-icon" aria-hidden="true">♀️</span>
                   <span class="option-text">Fêmea</span>
+
                 </button>
+
               </div>
-              <div class="field-error" *ngIf="petForm.get('genero')?.invalid && petForm.get('genero')?.touched">
-                Gênero é obrigatório
-              </div>
+
+              <small class="field-hint">
+                Informação ainda indisponível no cadastro.
+              </small>
             </div>
+
           </div>
+
         </form>
       </div>
 
-      <!-- ===== ETAPA 2: SAÚDE & TEMPERAMENTO ===== -->
+      <!-- ===== ETAPA 2: SAÚDE E TEMPERAMENTO ===== -->
       <div class="form-step" *ngIf="currentStep === 2">
+
         <div class="step-header">
           <h2>Saúde e temperamento</h2>
           <p>Ajude potenciais adotantes a conhecerem melhor seu pet</p>
         </div>
 
         <form [formGroup]="petForm" class="step-form">
+
+          <!-- SAÚDE -->
           <div class="form-section">
+
             <h3>💊 Informações de Saúde</h3>
+
             <div class="checkbox-grid">
+
               <label class="checkbox-item">
                 <input type="checkbox" formControlName="vacinado">
                 <span class="checkmark"></span>
                 Vacinado contra doenças comuns
               </label>
+
               <label class="checkbox-item">
                 <input type="checkbox" formControlName="vermifugado">
                 <span class="checkmark"></span>
                 Vermifugado (últimos 3-6 meses)
               </label>
+
               <label class="checkbox-item">
                 <input type="checkbox" formControlName="castrado">
                 <span class="checkmark"></span>
-                Castrado/Sterilizado
+                Castrado/Esterilizado
               </label>
+
+              <small class="field-hint">
+                Opções desmarcadas não confirmam a condição de saúde do animal.
+              </small>
+
             </div>
 
             <div class="form-group">
-              <label for="necessidades">Necessidades Especiais (opcional)</label>
+
+              <label for="necessidades">
+                Necessidades Especiais (opcional)
+              </label>
+
               <textarea
                 id="necessidades"
                 formControlName="necessidades_especiais"
                 placeholder="Ex: Medicamentos específicos, cuidados especiais, restrições alimentares..."
-                rows="3"
-              ></textarea>
+                rows="3">
+              </textarea>
+
             </div>
+
           </div>
 
+          <!-- TEMPERAMENTO -->
           <div class="form-section">
+
             <h3>🎭 Temperamento e Personalidade</h3>
 
             <div class="form-group">
+
               <label>Nível de Energia *</label>
+
               <div class="option-grid">
+
+                <!-- ENERGIA BAIXA -->
                 <button
                   type="button"
                   class="option-card"
                   [class.selected]="petForm.get('energia')?.value === 'baixo'"
-                  [attr.aria-pressed]="petForm.get('energia')?.value === 'baixo' ? 'true' : 'false'"
-                  (click)="petForm.get('energia')?.setValue('baixo')"
-                >
+                  [attr.aria-pressed]="petForm.get('energia')?.value === 'baixo'"
+                  (click)="petForm.get('energia')?.setValue('baixo')">
+
                   <span class="option-icon" aria-hidden="true">😴</span>
                   <span class="option-text">Baixa</span>
+
                 </button>
+
+                <!-- ENERGIA MÉDIA -->
                 <button
                   type="button"
                   class="option-card"
                   [class.selected]="petForm.get('energia')?.value === 'medio'"
-                  [attr.aria-pressed]="petForm.get('energia')?.value === 'medio' ? 'true' : 'false'"
-                  (click)="petForm.get('energia')?.setValue('medio')"
-                >
+                  [attr.aria-pressed]="petForm.get('energia')?.value === 'medio'"
+                  (click)="petForm.get('energia')?.setValue('medio')">
+
                   <span class="option-icon" aria-hidden="true">😐</span>
                   <span class="option-text">Média</span>
+
                 </button>
+
+                <!-- ENERGIA ALTA -->
                 <button
                   type="button"
                   class="option-card"
                   [class.selected]="petForm.get('energia')?.value === 'alto'"
-                  [attr.aria-pressed]="petForm.get('energia')?.value === 'alto' ? 'true' : 'false'"
-                  (click)="petForm.get('energia')?.setValue('alto')"
-                >
+                  [attr.aria-pressed]="petForm.get('energia')?.value === 'alto'"
+                  (click)="petForm.get('energia')?.setValue('alto')">
+
                   <span class="option-icon" aria-hidden="true">⚡</span>
                   <span class="option-text">Alta</span>
+
                 </button>
+
               </div>
-              <div class="field-error" *ngIf="petForm.get('energia')?.invalid && petForm.get('energia')?.touched">
+
+              <div
+                class="field-error"
+                *ngIf="petForm.get('energia')?.invalid && petForm.get('energia')?.touched">
+
                 Nível de energia é obrigatório
               </div>
+
             </div>
 
+            <!-- PERSONALIDADE -->
             <div class="form-group">
-              <label>Personalidade (selecione todos que se aplicam)</label>
+
+              <label>
+                Personalidade (selecione todos que se aplicam)
+              </label>
+
               <div class="temperamento-grid">
+
                 <button
                   type="button"
                   *ngFor="let temp of temperamentosDisponiveis"
                   class="temperamento-btn"
                   [class.selected]="isTemperamentoSelected(temp)"
-                  (click)="toggleTemperamento(temp)"
-                >
+                  (click)="toggleTemperamento(temp)">
+
                   {{ temp }}
+
                 </button>
+
               </div>
+
             </div>
+
           </div>
+
         </form>
       </div>
 
-      <!-- ===== ETAPA 3: FOTOS & CONTATO ===== -->
+      <!-- ===== ETAPA 3: FOTOS E LOCALIZAÇÃO ===== -->
       <div class="form-step" *ngIf="currentStep === 3">
+
         <div class="step-header">
-          <h2>Fotos e informações de contato</h2>
+          <h2>Fotos e informações do pet</h2>
           <p>Complete o cadastro para conectar com futuros tutores</p>
         </div>
 
         <form [formGroup]="petForm" class="step-form">
+
+          <!-- DESCRIÇÃO -->
           <div class="form-row">
+
             <div class="form-group full-width">
+
               <label for="descricao">Descrição do Pet *</label>
+
               <textarea
                 id="descricao"
                 formControlName="descricao"
-                placeholder="Descreva seu pet: personalidade, hábitos, amor especial por brinquedos... (mín. 20 caracteres)"
+                placeholder="Descreva seu pet: personalidade, hábitos, brinquedos favoritos... (mín. 20 caracteres)"
                 rows="4"
-                [class.error]="petForm.get('descricao')?.invalid && petForm.get('descricao')?.touched"
-              ></textarea>
-              <div class="field-error" *ngIf="petForm.get('descricao')?.invalid && petForm.get('descricao')?.touched">
-                <div *ngIf="petForm.get('descricao')?.errors?.['required']">Descrição é obrigatória</div>
-                <div *ngIf="petForm.get('descricao')?.errors?.['minlength']">
-                  Mínimo 20 caracteres restantes: {{ 20 - (petForm.get('descricao')?.value?.length || 0) }}
-                </div>
+                [class.error]="petForm.get('descricao')?.invalid && petForm.get('descricao')?.touched">
+              </textarea>
+
+              <div
+                class="field-error"
+                *ngIf="petForm.get('descricao')?.invalid && petForm.get('descricao')?.touched">
+
+                {{ getFieldError('descricao') }}
+
               </div>
+
             </div>
+
           </div>
 
           <div class="form-row">
+
+            <!-- LOCALIZAÇÃO -->
             <div class="form-group">
+
               <label for="localizacao">Localização *</label>
+
               <input
                 type="text"
                 id="localizacao"
                 formControlName="localizacao"
-                placeholder="Cidade - Estado (Ex: São Paulo - SP)"
-                [class.error]="petForm.get('localizacao')?.invalid && petForm.get('localizacao')?.touched"
-              >
-              <div class="field-error" *ngIf="petForm.get('localizacao')?.invalid && petForm.get('localizacao')?.touched">
-                Localização é obrigatória
+                placeholder="Cidade - Estado (Ex: Salvador - BA)"
+                [class.error]="petForm.get('localizacao')?.invalid && petForm.get('localizacao')?.touched">
+
+              <div
+                class="field-error"
+                *ngIf="petForm.get('localizacao')?.invalid && petForm.get('localizacao')?.touched">
+
+                {{ getFieldError('localizacao') }}
+
               </div>
+
             </div>
 
+            <!-- CONTATO -->
             <div class="form-group">
-              <label for="contato">Telefone/WhatsApp *</label>
+
+              <label for="contato">Telefone/WhatsApp</label>
+
               <input
                 type="text"
                 id="contato"
                 formControlName="contato"
-                placeholder="(11) 99999-9999"
-                [class.error]="petForm.get('contato')?.invalid && petForm.get('contato')?.touched"
-              >
-              <div class="field-error" *ngIf="petForm.get('contato')?.invalid && petForm.get('contato')?.touched">
-                <div *ngIf="petForm.get('contato')?.errors?.['required']">Telefone é obrigatório</div>
-                <div *ngIf="petForm.get('contato')?.errors?.['pattern']">Formato: (11) 99999-9999 ou 11999999999</div>
-              </div>
+                placeholder="(71) 99999-9999">
+
+              <small class="field-hint">
+                Informação de contato não disponível no cadastro do pet.
+              </small>
+
             </div>
+
           </div>
 
+          <!-- CARACTERÍSTICAS POSITIVAS -->
           <div class="form-row">
+
             <div class="form-group full-width">
-              <label for="caracteristicas">Características Positivas (opcional)</label>
+
+              <label for="caracteristicas">
+                Características Positivas (opcional)
+              </label>
+
               <textarea
                 id="caracteristicas"
                 formControlName="caracteristicas_positivas"
                 placeholder="Ex: Amor por crianças, gosta de caminhadas, adora brincar de buscar..."
-                rows="3"
-              ></textarea>
+                rows="3">
+              </textarea>
+
             </div>
+
           </div>
 
+          <!-- FOTO DO PET -->
           <div class="photo-section">
+
             <div class="photo-header">
               <h3>📷 Foto do Pet</h3>
-              <p>(obrigatório - será enviada para o Cloudinary)</p>
+
+              <p>
+                Envie uma foto do pet. O cadastro será avaliado pelo mediador.
+              </p>
             </div>
-            <label class="photo-upload-placeholder" for="pet-foto">
+
+            <label
+              class="photo-upload-placeholder"
+              for="pet-foto">
+
               <input
                 id="pet-foto"
                 type="file"
                 class="visually-hidden-file"
-                accept="image/jpeg,image/png"
-                (change)="onFileSelected($event)"
-              />
-              <span class="upload-icon" aria-hidden="true">📸</span>
-              <span class="upload-label">Selecionar uma foto do pet</span>
-              <small>JPG ou PNG, boa iluminação</small>
+                accept="image/jpeg,image/png,image/webp"
+                [disabled]="isSaving || isLoadingPet"
+                (change)="onFileSelected($event)">
+
+              <span class="upload-icon" aria-hidden="true">
+                📸
+              </span>
+
+              <span class="upload-label">
+                Selecionar uma foto do pet
+              </span>
+
+              <small>
+                JPG, PNG ou WEBP - máximo 5 MB
+              </small>
+
             </label>
 
-            <div class="selected-images" *ngIf="selectedImages">
-              <h4>📸 Foto Selecionada:</h4>
-              <div class="image-preview">
-                <img [src]="selectedImages" alt="Foto do pet" />
-                <button type="button" class="remove-image-btn" (click)="removeImage()">❌</button>
-              </div>
+            <!-- CARREGANDO IMAGEM -->
+            <div
+              class="loading-message"
+              *ngIf="isReadingPhoto">
+
+              Carregando imagem...
+
             </div>
+
+            <!-- PRÉ-VISUALIZAÇÃO -->
+            <div class="selected-images" *ngIf="selectedImages">
+
+              <h4>📸 Foto Selecionada:</h4>
+
+              <div class="image-preview">
+
+                <img
+                  [src]="selectedImages"
+                  alt="Foto do pet">
+
+                <button
+                  type="button"
+                  class="remove-image-btn"
+                  [disabled]="isSaving"
+                  (click)="removeImage()"
+                  aria-label="Remover foto">
+
+                  ❌
+
+                </button>
+
+              </div>
+
+            </div>
+
           </div>
+
         </form>
       </div>
 
-      <!-- ===== NAVEGAÇÃO DOS STEPS ===== -->
+      <!-- ===== NAVEGAÇÃO ENTRE ETAPAS ===== -->
       <div class="step-navigation">
+
         <div class="nav-left">
+
           <button
             type="button"
             class="btn-outline"
             (click)="prevStep()"
-            [disabled]="currentStep === 1"
-          >
+            [disabled]="currentStep === 1 || isSaving || isLoadingPet || isReadingPhoto">
+
             ← Anterior
+
           </button>
+
         </div>
 
         <div class="nav-center">
-          <span class="step-counter">Etapa {{ currentStep }} de {{ totalSteps }}</span>
+
+          <span class="step-counter">
+            Etapa {{ currentStep }} de {{ totalSteps }}
+          </span>
+
         </div>
 
         <div class="nav-right">
+
+          <!-- PRÓXIMA ETAPA -->
           <button
             type="button"
             class="btn-secondary"
             (click)="nextStep()"
             *ngIf="currentStep < totalSteps"
-            [disabled]="!canProceed()"
-          >
+            [disabled]="!canProceed() || isSaving || isLoadingPet || isReadingPhoto">
+
             Próximo →
+
           </button>
+
+          <!-- FINALIZAR CADASTRO -->
           <button
             type="button"
             class="btn-primary"
             (click)="onSubmit()"
             *ngIf="currentStep === totalSteps"
-            [disabled]="!petForm.valid"
-          >
-            {{ isEditMode ? 'Salvar alterações' : 'Finalizar cadastro' }}
+            [disabled]="!canProceed() || !petForm.valid || isSaving || isLoadingPet || isReadingPhoto">
+
+            {{ isSaving
+              ? 'Salvando...'
+              : isEditMode
+                ? 'Salvar alterações'
+                : 'Finalizar cadastro' }}
+
           </button>
+
         </div>
+
       </div>
 
     </div>

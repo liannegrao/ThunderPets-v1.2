@@ -698,6 +698,12 @@
   font-size: 0.85rem;
 }
 
+.user-status-inativo {
+  color: #ef4444;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
 .btn-delete-user {
   position: absolute;
   top: 0.5rem;

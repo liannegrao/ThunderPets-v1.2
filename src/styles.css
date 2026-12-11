@@ -776,7 +776,6 @@ body.home-scroll .section-header p,
 body.home-scroll .vision-values-item p,
 body.home-scroll .value-item small,
 body.home-scroll .pet-card p,
-body.home-scroll .match-box p,
 body.home-scroll .match-form label,
 body.home-scroll .testimonial-card p,
 body.home-scroll .author-info {
@@ -790,4 +789,13 @@ body.home-scroll .pet-card h3,
 body.home-scroll .match-box h2,
 body.home-scroll .author-name {
     color: color-mix(in srgb, #ffffff calc(var(--scroll-dark) * 100%), #2563eb);
+}
+
+body.home-scroll .empty-match {
+    background: color-mix(in srgb, #1f2937 calc(var(--scroll-dark) * 100%), #e5e7eb);
+    border: 1px solid color-mix(in srgb, #9ca3af calc(var(--scroll-dark) * 100%), #6b7280);
+}
+
+body.home-scroll .empty-match p {
+    color: color-mix(in srgb, #f9fafb calc(var(--scroll-dark) * 100%), #111827);
 }

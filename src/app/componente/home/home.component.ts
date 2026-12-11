@@ -1,10 +1,20 @@
-import { AfterViewInit, Component, HostListener, OnDestroy, OnInit } from '@angular/core';
+﻿import { AfterViewInit, Component, HostListener, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule, NgOptimizedImage } from '@angular/common';
-import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
+import { Subject, catchError, of, switchMap, takeUntil } from 'rxjs';
 import { PetsService, Pet } from '../../services/pets.service';
 import { DepoimentoService } from '../../services/depoimento.service';
 import { AdocaoService } from '../../services/adocao.service';
+import { AuthService } from '../../services/auth.service';
+import { AnimaisApiService } from '../../services/animais-api.service';
+import {
+  ItemMatching,
+  filtrarIlustrativos,
+  itemFromAnimal,
+  itemFromPet,
+  petDisponivelParaAdocao
+} from '../../services/matching.helpers';
 
 interface Testimonial {
   text: string;
@@ -36,6 +46,7 @@ interface UnifiedDepoimento {
 export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
 
   isAdmin = false; // Depends on user auth
+  private destroy$ = new Subject<void>();
 
   carouselSlides: string[] = [
     '/img/Design%20sem%20nome.jpg',
@@ -77,13 +88,15 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
 
   isMatching = false;
   showResults = false;
-  matchedPets: Pet[] = [];
-  private allMatches: Pet[] = [];
+  matchedPets: ItemMatching[] = [];
+  private allMatches: ItemMatching[] = [];
   hasMoreResults = false;
+  matchingErro = '';
 
   // Modal for pet details
   showPetModal = false;
   selectedPet: Pet | null = null;
+  selectedMatch: ItemMatching | null = null;
 
   // Matched pets will be loaded from service
 
@@ -116,24 +129,31 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     private petsService: PetsService,
     private router: Router,
     private depoimentoService: DepoimentoService,
-    private adocaoService: AdocaoService
+    private adocaoService: AdocaoService,
+    private authService: AuthService,
+    private animaisApi: AnimaisApiService
   ) {}
 
   ngOnInit() {
     this.matchingForm = this.fb.group({
       situacao: [''],
-      energia: [''],
+      energia: ['', Validators.required],
       'poucas-horas': [false],
       'metade-dia': [false],
       'todo-dia': [false],
       'flexivel': [false]
     });
 
+    this.petsService.loadAllPets();
+    this.depoimentoService.loadDepoimentos();
+
     // Load showcased pets (hardcoded selection for main page)
     this.showcasedPets = []; // Temporariamente vazio até ter dados da API
 
     // Carregar dados iniciais diretamente do petsService
-    this.petsService.pets$.subscribe(pets => {
+    this.petsService.pets$
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(pets => {
       if (pets.length > 0) {
         const pet1 = pets.find(p => p.id === 1);
         const pet2 = pets.find(p => p.id === 2);
@@ -149,7 +169,9 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     this.motionMedia.addEventListener('change', this.onMotionPreferenceChange);
     this.startCarousel();
 
-    this.depoimentoService.depoimentos$.subscribe(depoimentos => {
+    this.depoimentoService.depoimentos$
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(depoimentos => {
       const depoimentosAprovados = depoimentos
         .filter(d => d.aprovado)
         .map(d => ({
@@ -171,6 +193,8 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.destroy$.next();
+    this.destroy$.complete();
     this.stopCarousel();
     this.motionMedia?.removeEventListener('change', this.onMotionPreferenceChange);
     window.removeEventListener('scroll', this.onHomeScroll);
@@ -220,63 +244,91 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
 
   onMatchSubmit() {
     if (this.matchingForm.invalid) {
-      console.log('Formulário inválido');
+      return;
+    }
+
+    const energia = this.matchingForm.value.energia;
+    if (!energia) {
       return;
     }
 
     this.isMatching = true;
     this.showResults = false;
     this.allMatches = [];
+    this.matchedPets = [];
+    this.hasMoreResults = false;
+    this.matchingErro = '';
 
-    const formValue = this.matchingForm.value;
-    const disponibilidadeSelecionada = this.disponibilidadeOptions
-      .filter(opt => formValue[opt.value])
-      .map(opt => opt.value);
+    this.petsService.getMatching(energia)
+      .pipe(
+        takeUntil(this.destroy$),
+        catchError(() => of([] as Pet[])),
+        switchMap((pets: Pet[]) => {
+          const reais = pets.filter(
+            pet => Number.isInteger(pet.id) && pet.id > 0 && !pet.adotado
+          );
 
-    const userPreferences = {
-      situacao: formValue.situacao,
-      energia: formValue.energia,
-      disponibilidade: disponibilidadeSelecionada
-    };
+          if (reais.length > 0) {
+            return of({
+              reais,
+              ilustrativos: [] as ReturnType<typeof filtrarIlustrativos>
+            });
+          }
 
-    console.log('🎯 Buscando matches via API:', userPreferences);
-
-    this.petsService.findTherapeuticMatches(userPreferences).subscribe({
-      next: (matches: Pet[]) => {
-        this.isMatching = false;
-        this.showResults = true;
-        this.allMatches = matches;
-        this.matchedPets = matches.slice(0, 3);
-        this.hasMoreResults = matches.length > 3;
-
-        console.log(`💚 API: ${matches.length} pets compatíveis encontrados`);
-      },
-      error: (error: any) => {
-        console.error('❌ Erro no matching via API:', error);
-        this.isMatching = false;
-        this.petsService.pets$.subscribe(allPets => {
-          const disponiveis = allPets.filter((pet: Pet) => !pet.adotado);
-          this.allMatches = disponiveis;
-          this.matchedPets = disponiveis.slice(0, 3);
-          this.hasMoreResults = disponiveis.length > 3;
+          return this.animaisApi.getTodosAnimais(8).pipe(
+            catchError(() => {
+              this.matchingErro =
+                'Não foi possível carregar sugestões ilustrativas.';
+              return of({ cachorros: [], gatos: [] });
+            }),
+            switchMap(resultado => of({
+              reais: [] as Pet[],
+              ilustrativos: filtrarIlustrativos(
+                [...resultado.cachorros, ...resultado.gatos],
+                energia
+              )
+            }))
+          );
+        })
+      )
+      .subscribe({
+        next: ({ reais, ilustrativos }) => {
+          this.allMatches = [
+            ...reais.map(itemFromPet),
+            ...ilustrativos.map(itemFromAnimal)
+          ];
+          this.matchedPets = this.allMatches.slice(0, 3);
+          this.hasMoreResults = this.allMatches.length > 3;
           this.showResults = true;
-          console.log('⚠️ Fallback: usando dados locais');
-        }).unsubscribe();
-      }
-    });
+          this.isMatching = false;
+        },
+        error: () => {
+          this.isMatching = false;
+          this.showResults = true;
+          this.matchingErro =
+            'Não foi possível buscar pets compatíveis.';
+        }
+      });
   }
 
   openPetDetails(pet: Pet) {
+    this.selectedMatch = null;
     this.selectedPet = pet;
     this.showPetModal = true;
-    // Impedir scroll do body quando modal está aberto
+    document.body.style.overflow = 'hidden';
+  }
+
+  openMatchDetails(item: ItemMatching) {
+    this.selectedPet = item.pet || null;
+    this.selectedMatch = item;
+    this.showPetModal = true;
     document.body.style.overflow = 'hidden';
   }
 
   closePetModal() {
     this.showPetModal = false;
     this.selectedPet = null;
-    // Reabilitar scroll do body
+    this.selectedMatch = null;
     document.body.style.overflow = 'auto';
   }
 
@@ -287,26 +339,43 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
+  estaDisponivel(pet: Pet | null | undefined): boolean {
+    return petDisponivelParaAdocao(pet);
+  }
+
   adoptPet(pet: Pet) {
-    console.log('Processando adoção:', pet);
+    if (!this.estaDisponivel(pet)) {
+      return;
+    }
 
-    // Verificar se usuário está logado
-    const currentUser = JSON.parse(localStorage.getItem('thunderpets_logged_user') || 'null');
+    const currentUser = this.authService.getCurrentUserValue();
 
-    console.log('👤 Usuário no home:', currentUser);
-
-    // Se não tem usuário no localStorage, mostrar mensagem de login
     if (!currentUser || !currentUser.nome) {
       this.router.navigate(['/auth'], { queryParams: { returnUrl: this.router.url || '/' } });
       return;
     }
 
-    console.log('✅ Usuário validado no home:', currentUser.nome, 'Role:', currentUser.role);
+    if (currentUser.role !== 'adotante') {
+      alert('Somente um adotante autenticado pode solicitar adoção.');
+      return;
+    }
 
-    this.adocaoService.novaSolicitacao(pet, currentUser);
-    this.router.navigate([currentUser.role === 'mediador' ? '/painel-mediador' : '/painel-adotante']);
+    this.adocaoService.solicitarAdocao({
+      petId: pet.id,
+      motivacao: 'Solicitação de adoção via Página Inicial'
+    }).subscribe({
+      next: () => {
+        this.router.navigate([
+          currentUser.role === 'mediador'
+            ? '/painel-mediador'
+            : '/painel-adotante'
+        ]);
+      },
+      error: () => {
+        alert('Erro ao enviar solicitação de adoção. Tente novamente.');
+      }
+    });
 
-    // Opcional: fechar o modal se estiver aberto
     if (this.showPetModal) {
       this.closePetModal();
     }
@@ -314,8 +383,10 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
 
   onShowMoreResults() {
     const proximos = this.allMatches
-      .filter(pet => !this.matchedPets.some(shown => shown.id === pet.id))
-      .slice(0, 5);
+      .filter(item =>
+        !this.matchedPets.some(shown => shown.chave === item.chave)
+      )
+      .slice(0, 3);
     this.matchedPets = [...this.matchedPets, ...proximos];
     this.hasMoreResults = this.matchedPets.length < this.allMatches.length;
   }
@@ -425,7 +496,7 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   // Método para obter o papel do usuário logado
   getUserRole(): string | null {
     try {
-      const currentUser = JSON.parse(localStorage.getItem('thunderpets_logged_user') || 'null');
+      const currentUser = this.authService.getCurrentUserValue();
       return currentUser?.role || null;
     } catch {
       return null;
@@ -453,37 +524,35 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
 
   // Método para obter badge de terapia baseado na compatibilidade
   getTherapyBadge(pet: Pet): string {
-    // Proteção contra compatibilidadeScore undefined ou propriedades individuais undefined
-    const scoreDepressao = pet?.compatibilidadeScore?.depressao || 50;
-    const scoreAnsiedade = pet?.compatibilidadeScore?.ansiedade || 50;
-    const scoreSolidao = pet?.compatibilidadeScore?.solidao || 50;
+    // Usar benefícioEmocional para determinar badge, sem compatibilidadeScore emocional
+    const beneficio = pet.beneficioEmocional || 'Companheiro';
 
-    const maxScore = Math.max(scoreDepressao, scoreAnsiedade, scoreSolidao);
-
-    if (maxScore >= 85) return 'badge-excelente';
-    if (maxScore >= 70) return 'badge-bom';
-    if (maxScore >= 50) return 'badge-medio';
+    if (beneficio && beneficio.includes('terapêutico')) return 'badge-excelente';
+    if (beneficio && beneficio.includes('fiel')) return 'badge-bom';
+    if (beneficio && beneficio.includes('companheiro')) return 'badge-medio';
     return 'badge-baixo';
   }
 
   // Método para obter label de terapia baseado na compatibilidade
   getTherapyLabel(pet: Pet): string {
-    // Proteção contra compatibilidadeScore undefined ou propriedades individuais undefined
-    const scoreDepressao = pet?.compatibilidadeScore?.depressao || 50;
-    const scoreAnsiedade = pet?.compatibilidadeScore?.ansiedade || 50;
-    const scoreSolidao = pet?.compatibilidadeScore?.solidao || 50;
+    const beneficio = pet.beneficioEmocional || 'Companheiro';
 
-    const maxScore = Math.max(scoreDepressao, scoreAnsiedade, scoreSolidao);
-
-    if (maxScore >= 85) return 'Excelente Match';
-    if (maxScore >= 70) return 'Bom Match';
-    if (maxScore >= 50) return 'Match Médio';
+    if (beneficio && beneficio.includes('terapêutico')) return 'Excelente Match';
+    if (beneficio && beneficio.includes('fiel')) return 'Bom Match';
+    if (beneficio && beneficio.includes('companheiro')) return 'Match Médio';
     return 'Compatível';
   }
 
   // Método para solicitar adoção (similar ao adoptPet)
-  requestAdoption(pet: Pet) {
-    // Reutiliza a lógica principal de adoptPet para consistência
+  requestAdoption(item: ItemMatching | Pet) {
+    const pet = 'origem' in item ? item.pet : item;
+
+    if (!pet || !this.estaDisponivel(pet)) {
+      return;
+    }
+
     this.adoptPet(pet);
   }
 }
+
+

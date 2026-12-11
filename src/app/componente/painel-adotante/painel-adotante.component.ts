@@ -1,11 +1,24 @@
+﻿import { CatalogoAnimaisComponent } from '../catalogo-animais/catalogo-animais.component';
 import { Component, HostListener, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormBuilder, FormGroup } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { PetsService, Pet } from '../../services/pets.service';
 import { AdocaoService, SolicitacaoAdocao } from '../../services/adocao.service';
+import { AnimaisApiService } from '../../services/animais-api.service';
+import {
+  ItemMatching,
+  filtrarIlustrativos,
+  itemFromAnimal,
+  itemFromPet,
+  normalizarEnergiaFiltro,
+  normalizarPorteFiltro,
+  petDisponivelParaAdocao
+} from '../../services/matching.helpers';
+import { catchError, of, switchMap } from 'rxjs';
 import { SlicePipe, TitleCasePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { AuthService } from '../../services/auth.service';
 
 interface DisponibilidadeOption {
   value: string;
@@ -15,7 +28,7 @@ interface DisponibilidadeOption {
 
 @Component({
   selector: 'app-painel-adotante',
-  imports: [CommonModule, ReactiveFormsModule, FormsModule, SlicePipe, TitleCasePipe],
+  imports: [CatalogoAnimaisComponent, CommonModule, ReactiveFormsModule, FormsModule, SlicePipe, TitleCasePipe],
   templateUrl: './painel-adotante.component.html',
   styleUrl: './painel-adotante.component.css'
 })
@@ -69,8 +82,11 @@ export class PainelAdotanteComponent implements OnInit {
   matchingForm!: FormGroup;
   isMatching = false;
   showResults = false;
-  matchedPets: Pet[] = [];
+  matchedPets: ItemMatching[] = [];
+  private allMatches: ItemMatching[] = [];
   hasMoreResults = false;
+  matchingErro = '';
+  selectedMatch: ItemMatching | null = null;
 
   // Modal de detalhes pet
   showPetModal = false;
@@ -82,6 +98,9 @@ export class PainelAdotanteComponent implements OnInit {
     { value: 'todo-dia', label: 'Todo o dia', emoji: '🏠' },
     { value: 'flexivel', label: 'Horário flexível', emoji: '🔄' }
   ];
+
+  // Rota /adotar reutiliza a listagem sem abrir o painel privado.
+  listagemPublica = false;
 
   // Novas propriedades para a nova interface
   showMatching = false;
@@ -112,22 +131,29 @@ export class PainelAdotanteComponent implements OnInit {
     private fb: FormBuilder,
     private petsService: PetsService,
     private router: Router,
-    private adocaoService: AdocaoService
+    private adocaoService: AdocaoService,
+    private authService: AuthService,
+    private animaisApi: AnimaisApiService,
+    private route: ActivatedRoute
   ) {}
 
   ngOnInit() {
+    this.listagemPublica =
+      this.route.snapshot.data['listagemPublica'] === true;
     this.initForm();
     this.initProfileForm();
     this.loadCurrentUser();
     this.carregarPetsDisponiveis();
     this.aplicarFiltros(); // Inicializa filtros
-    this.carregarSolicitacoes(); // Carrega as solicitações de adoção
+    if (!this.listagemPublica) {
+      this.carregarSolicitacoes();
+    }
   }
 
   private initForm() {
     this.matchingForm = this.fb.group({
       situacao: [''],
-      energia: [''],
+      energia: ['', Validators.required],
       'poucas-horas': [false],
       'metade-dia': [false],
       'todo-dia': [false],
@@ -144,118 +170,142 @@ export class PainelAdotanteComponent implements OnInit {
   }
 
   private loadCurrentUser() {
-    try {
-      this.currentUser = JSON.parse(localStorage.getItem('thunderpets_logged_user') || 'null');
-      if (this.currentUser) {
+    const currentUser = this.authService.getCurrentUserValue();
+    if (currentUser) {
+      this.currentUser = currentUser;
+      this.profileForm.patchValue({
+        nome: currentUser.nome || '',
+        email: currentUser.email || '',
+        telefone: currentUser.telefone || ''
+      });
+
+      void this.authService.obterMeuPerfil().then(usuario => {
+        if (!usuario) {
+          return;
+        }
+
+        this.currentUser = usuario;
         this.profileForm.patchValue({
-          nome: this.currentUser.nome || '',
-          email: this.currentUser.email || '',
-          telefone: this.currentUser.telefone || ''
+          nome: usuario.nome || '',
+          email: usuario.email || '',
+          telefone: usuario.telefone || ''
         });
-      }
-    } catch (error) {
-      console.error('Erro ao carregar usuário:', error);
+      });
+    } else {
       this.currentUser = null;
     }
   }
 
   onMatchSubmit() {
     if (this.matchingForm.invalid) {
-      console.log('Formulário inválido');
+      return;
+    }
+
+    const energia = this.matchingForm.value.energia;
+    if (!energia) {
       return;
     }
 
     this.isMatching = true;
     this.showResults = false;
+    this.allMatches = [];
+    this.matchedPets = [];
+    this.hasMoreResults = false;
+    this.matchingErro = '';
 
-    // Coletar dados do formulário
-    const formValue = this.matchingForm.value;
-    const disponibilidadeSelecionada = Object.keys(formValue)
-      .filter(key => key !== 'situacao' && key !== 'energia' && formValue[key])
-      .map(key => key);
+    this.petsService.getMatching(energia)
+      .pipe(
+        catchError(() => of([] as Pet[])),
+        switchMap((pets: Pet[]) => {
+          const reais = pets.filter(
+            pet => Number.isInteger(pet.id) && pet.id > 0 && !pet.adotado
+          );
 
-    const userPreferences = {
-      situacao: formValue.situacao,
-      energia: formValue.energia,
-      disponibilidade: disponibilidadeSelecionada
-    };
+          if (reais.length > 0) {
+            return of({
+              reais,
+              ilustrativos: [] as ReturnType<typeof filtrarIlustrativos>
+            });
+          }
 
-    console.log('🎯 Voluntário: Buscando matches terapêuticos:', userPreferences);
-
-    // Usar API para matching
-    this.petsService.findTherapeuticMatches(userPreferences).subscribe({
-      next: (matches: Pet[]) => {
-        this.isMatching = false;
-        this.showResults = true;
-        this.matchedPets = matches.slice(0, 3); // Mostrar 3 primeiros
-        this.hasMoreResults = matches.length > 3;
-
-        console.log(`💚 Voluntário: ${matches.length} pets compatíveis encontrados`);
-      },
-      error: (error: any) => {
-        console.error('❌ Voluntário: Erro no matching via API:', error);
-        this.isMatching = false;
-        // Fallback: usar dados locais
-        this.showFallbackPets();
-      }
-    });
-  }
-
-  private showFallbackPets() {
-    // Pegar alguns pets do behavior subject
-    this.petsService.pets$.subscribe(pets => {
-      if (pets.length > 0) {
-        this.matchedPets = pets.filter(pet => !pet.adotado).slice(0, 3);
-        this.showResults = true;
-        console.log('⚠️ Voluntário: Usando dados fallback');
-      }
-    }).unsubscribe(); // unsubscribe após pegar dados uma vez
+          return this.animaisApi.getTodosAnimais(8).pipe(
+            catchError(() => {
+              this.matchingErro =
+                'Não foi possível carregar sugestões ilustrativas.';
+              return of({ cachorros: [], gatos: [] });
+            }),
+            switchMap(resultado => of({
+              reais: [] as Pet[],
+              ilustrativos: filtrarIlustrativos(
+                [...resultado.cachorros, ...resultado.gatos],
+                energia
+              )
+            }))
+          );
+        })
+      )
+      .subscribe({
+        next: ({ reais, ilustrativos }) => {
+          this.allMatches = [
+            ...reais.map(itemFromPet),
+            ...ilustrativos.map(itemFromAnimal)
+          ];
+          this.matchedPets = this.allMatches.slice(0, 3);
+          this.hasMoreResults = this.allMatches.length > 3;
+          this.showResults = true;
+          this.isMatching = false;
+        },
+        error: () => {
+          this.isMatching = false;
+          this.showResults = true;
+          this.matchingErro =
+            'Não foi possível buscar pets compatíveis.';
+        }
+      });
   }
 
   getTherapyBadge(pet: Pet): string {
-    // Proteção contra compatibilidadeScore undefined ou propriedades individuais undefined
-    const scoreDepressao = pet?.compatibilidadeScore?.depressao || 50;
-    const scoreAnsiedade = pet?.compatibilidadeScore?.ansiedade || 50;
-    const scoreSolidao = pet?.compatibilidadeScore?.solidao || 50;
+    // Usar benefícioEmocional para determinar badge, sem compatibilidadeScore emocional
+    const beneficio = pet.beneficioEmocional || 'Companheiro';
 
-    const maxScore = Math.max(scoreDepressao, scoreAnsiedade, scoreSolidao);
-
-    if (maxScore >= 85) return 'badge-excelente';
-    if (maxScore >= 70) return 'badge-bom';
-    if (maxScore >= 50) return 'badge-medio';
+    if (beneficio && beneficio.includes('terapêutico')) return 'badge-excelente';
+    if (beneficio && beneficio.includes('fiel')) return 'badge-bom';
+    if (beneficio && beneficio.includes('companheiro')) return 'badge-medio';
     return 'badge-baixo';
   }
 
   getTherapyLabel(pet: Pet): string {
-    // Proteção contra compatibilidadeScore undefined ou propriedades individuais undefined
-    const scoreDepressao = pet?.compatibilidadeScore?.depressao || 50;
-    const scoreAnsiedade = pet?.compatibilidadeScore?.ansiedade || 50;
-    const scoreSolidao = pet?.compatibilidadeScore?.solidao || 50;
+    const beneficio = pet.beneficioEmocional || 'Companheiro';
 
-    const maxScore = Math.max(scoreDepressao, scoreAnsiedade, scoreSolidao);
-
-    if (maxScore >= 85) return 'Excelente Match';
-    if (maxScore >= 70) return 'Bom Match';
-    if (maxScore >= 50) return 'Match Médio';
+    if (beneficio && beneficio.includes('terapêutico')) return 'Excelente Match';
+    if (beneficio && beneficio.includes('fiel')) return 'Bom Match';
+    if (beneficio && beneficio.includes('companheiro')) return 'Match Médio';
     return 'Compatível';
   }
 
   getTopScores(pet: Pet): { label: string, value: number }[] {
-    // Proteção contra compatibilidadeScore undefined ou propriedades individuais undefined
-    const scoreDepressao = pet?.compatibilidadeScore?.depressao || 50;
-    const scoreAnsiedade = pet?.compatibilidadeScore?.ansiedade || 50;
-    const scoreSolidao = pet?.compatibilidadeScore?.solidao || 50;
+    // Retornar informações baseadas no benefício emocional, não scores médicos
+    const beneficio = pet.beneficioEmocional || 'Companheiro';
 
-    const scores = [
-      { label: 'Depressão', value: scoreDepressao },
-      { label: 'Ansiedade', value: scoreAnsiedade },
-      { label: 'Solidão', value: scoreSolidao }
-    ];
-    return scores.sort((a, b) => b.value - a.value).slice(0, 3);
+    const beneficiosMap: Record<string, { label: string, value: number }> = {
+      'Companheiro': { label: 'Companheiro', value: 70 },
+      'Terapêutico': { label: 'Terapêutico', value: 85 },
+      'Fiel': { label: 'Fiel', value: 65 },
+    };
+
+    return [beneficiosMap[beneficio] || { label: 'Compatível', value: 50 }];
   }
 
   openPetDetails(pet: Pet) {
+    this.selectedMatch = null;
     this.selectedPet = pet;
+    this.showPetModal = true;
+    document.body.style.overflow = 'hidden';
+  }
+
+  openMatchDetails(item: ItemMatching) {
+    this.selectedMatch = item;
+    this.selectedPet = item.pet || null;
     this.showPetModal = true;
     document.body.style.overflow = 'hidden';
   }
@@ -263,6 +313,7 @@ export class PainelAdotanteComponent implements OnInit {
   closePetModal() {
     this.showPetModal = false;
     this.selectedPet = null;
+    this.selectedMatch = null;
     document.body.style.overflow = 'auto';
   }
 
@@ -281,17 +332,35 @@ export class PainelAdotanteComponent implements OnInit {
   showConfirmationModal = false;
   confirmationPet: Pet | null = null;
 
-  requestAdoption(pet: Pet) {
-    console.log('📝 Iniciando solicitação de adoção:', pet);
+  estaDisponivel(pet: Pet | null | undefined): boolean {
+    return petDisponivelParaAdocao(pet);
+  }
 
-    // Verificar se usuário está logado
-    const currentUser = JSON.parse(localStorage.getItem('thunderpets_logged_user') || 'null');
+  private podeSolicitarAdocao(): boolean {
+    const currentUser = this.authService.getCurrentUserValue();
+    const returnUrl = this.listagemPublica
+      ? '/adotar'
+      : (this.router.url || '/painel-adotante');
 
-    console.log('👤 Usuário atual:', currentUser);
-
-    // Se não tem usuário no localStorage, mostrar mensagem de login
     if (!currentUser || !currentUser.nome) {
-      this.router.navigate(['/auth'], { queryParams: { returnUrl: this.router.url || '/painel-adotante' } });
+      this.router.navigate(['/auth'], { queryParams: { returnUrl } });
+      return false;
+    }
+
+    if (currentUser.role !== 'adotante') {
+      alert('Somente um adotante autenticado pode solicitar adoção.');
+      return false;
+    }
+
+    return true;
+  }
+
+  requestAdoption(pet: Pet) {
+    if (!this.estaDisponivel(pet)) {
+      return;
+    }
+
+    if (!this.podeSolicitarAdocao()) {
       return;
     }
 
@@ -303,31 +372,41 @@ export class PainelAdotanteComponent implements OnInit {
     if (!this.confirmationPet) return;
 
     const pet = this.confirmationPet;
-    const currentUser = JSON.parse(localStorage.getItem('thunderpets_logged_user') || 'null');
 
-    // Enviar solicitação para mediadores
-    const adoptionRequest = {
-      pet_id: pet.id,
-      pet_nome: pet.nome,
-      pet_raca: pet.raca,
-      adotante_nome: currentUser.nome,
-      adotante_email: currentUser.email,
-      adotante_telefone: 'A ser preenchido no contato',
-      motivacao: 'Adoção terapêutica - Benefício emocional solicitado',
-      status: 'pendente_revisao',
-      data_solicitacao: new Date().toISOString(),
-      tipo_usuario: currentUser.role || 'adotante',
-      scores_compatibilidade: pet.compatibilidadeScore
-    };
+    if (!this.estaDisponivel(pet)) {
+      this.cancelAdoption();
+      return;
+    }
 
-    this.adocaoService.novaSolicitacao(pet, currentUser);
-    this.showConfirmationModal = false;
-    this.showPetModal = false;
-    this.confirmationPet = null;
-    this.adoptionSuccessMessage = `Solicitação para adotar ${pet.nome} enviada. Um mediador vai avaliar o pedido.`;
-    setTimeout(() => {
-      this.adoptionSuccessMessage = null;
-    }, 5000);
+    if (!this.podeSolicitarAdocao()) {
+      this.cancelAdoption();
+      return;
+    }
+
+    // Enviar solicitação de adoção via API
+    this.adocaoService.solicitarAdocao({
+      petId: pet.id,
+      motivacao: 'Solicitação de adoção via Painel Adotante'
+    }).subscribe({
+      next: (result) => {
+        console.log('✅ Solicitação de adoção enviada:', result);
+        this.showConfirmationModal = false;
+        this.showPetModal = false;
+        this.confirmationPet = null;
+        this.adoptionSuccessMessage = `Solicitação para adotar ${pet.nome} enviada. Um mediador vai avaliar o pedido.`;
+        if (!this.listagemPublica) {
+          this.carregarSolicitacoes();
+        }
+        this.carregarPetsDisponiveis();
+        setTimeout(() => {
+          this.adoptionSuccessMessage = null;
+        }, 5000);
+      },
+      error: (error) => {
+        console.error('❌ Erro ao enviar solicitação de adoção:', error);
+        alert('❌ Erro ao enviar solicitação de adoção. Tente novamente.');
+      }
+    });
   }
 
   cancelAdoption() {
@@ -336,14 +415,21 @@ export class PainelAdotanteComponent implements OnInit {
   }
 
   showMoreResults() {
-    // Mostrar todos os pets compatíveis não exibidos
-    this.petsService.pets$.subscribe(allPets => {
-      const compatiblePets = allPets.filter(pet =>
-        !this.matchedPets.some(shown => shown.id === pet.id)
-      );
-      this.matchedPets = [...this.matchedPets, ...compatiblePets.slice(0, 3)];
-      this.hasMoreResults = compatiblePets.length > 3;
-    });
+    const proximos = this.allMatches
+      .filter(item =>
+        !this.matchedPets.some(shown => shown.chave === item.chave)
+      )
+      .slice(0, 3);
+    this.matchedPets = [...this.matchedPets, ...proximos];
+    this.hasMoreResults = this.matchedPets.length < this.allMatches.length;
+  }
+
+  solicitarMatch(item: ItemMatching) {
+    if (!item.disponivel || !item.pet || !this.estaDisponivel(item.pet)) {
+      return;
+    }
+
+    this.requestAdoption(item.pet);
   }
 
   // Novo método para o matching expandible
@@ -351,60 +437,24 @@ export class PainelAdotanteComponent implements OnInit {
     this.showMatching = !this.showMatching;
   }
 
-  // Carregar pets disponíveis para adoção
+  // Carregar pets disponíveis para adoção via API
   carregarPetsDisponiveis() {
     this.isLoadingPets = true;
 
-    // Combinar pets da API + pets dos doadores
-    this.petsService.pets$.subscribe(petsDaAPI => {
-      let todosPets: Pet[] = [...petsDaAPI];
-
-      // Adicionar pets cadastrados pelos doadores (localStorage)
-      try {
-        const petsDosDoadores = JSON.parse(localStorage.getItem('petsCadastrados') || '[]');
-        const petsCadastrados = petsDosDoadores
-          .filter((pet: any) => pet.status === 'disponivel' || pet.status === 'aprovado')
-          .map((pet: any) => ({
-            id: pet.id,
-            nome: pet.nome,
-            especie: pet.especie,
-            raca: pet.raca,
-            idade: pet.idade,
-            porte: pet.porte,
-            energia: pet.energia || 'medio',
-            adotado: pet.status === 'adotado',
-            foto: pet.foto_url || pet.foto || '/img/THUNDERPETS (4) (1).png', // Priorizar foto_url
-            foto_url: pet.foto_url, // URL do Cloudinary se disponível
-            beneficioEmocional: pet.caracteristicas_positivas || 'Companheiro terapêutico',
-            personalidade: pet.descricao,
-            saude: 'Boa saúde',
-            cuidados: 'Cuidados básicos',
-            casaIdeal: pet.localizacao,
-            historia: pet.descricao,
-            compatibilidadeScore: { depressao: 70, ansiedade: 65, solidao: 75 }
-          } as Pet));
-
-        todosPets = [...todosPets, ...petsCadastrados];
-      } catch (error) {
-        console.error('Erro ao carregar pets doadores:', error);
+    this.petsService.getPetsDisponiveis().subscribe({
+      next: (pets) => {
+        this.petsDisponiveis = pets.filter(pet => !pet.adotado);
+        this.totalPetsDisponiveis = this.petsDisponiveis.length;
+        this.isLoadingPets = false;
+        this.aplicarFiltros();
+      },
+      error: (error) => {
+        console.error('Erro carregando pets disponíveis:', error);
+        this.petsDisponiveis = [];
+        this.totalPetsDisponiveis = 0;
+        this.isLoadingPets = false;
+        this.aplicarFiltros();
       }
-
-      this.petsDisponiveis = todosPets.filter(pet => !pet.adotado).map(pet => {
-        if (pet.nome === 'Sonecas') {
-          pet.foto = '/img/cut cat serhio 02-1813x1811-720x719.jpg';
-        }
-        if (pet.nome === 'Purês') {
-          pet.foto = '/img/premium_photo-1673967831980-1d377baaded2.jpg';
-          pet.foto_url = ''; // Limpar a foto_url para evitar duplicatas
-        }
-        return pet;
-      });
-      this.totalPetsDisponiveis = this.petsDisponiveis.length; // Atualizar propriedade para estatísticas
-      this.isLoadingPets = false;
-      this.aplicarFiltros();
-
-      // console.log(`🐾 ${todosPets.length} pets disponíveis carregados`);
-
     });
   }
 
@@ -421,17 +471,17 @@ export class PainelAdotanteComponent implements OnInit {
     }
 
     if (this.filtroPorte) {
-      filtrados = filtrados.filter(pet => pet.porte === this.filtroPorte);
+      const porte = normalizarPorteFiltro(this.filtroPorte);
+      filtrados = filtrados.filter(
+        pet => normalizarPorteFiltro(pet.porte) === porte
+      );
     }
 
     if (this.filtroEnergia) {
-      const energiaMap: Record<string, string[]> = {
-        baixo: ['calmo-caseiro', 'baixo', 'calmo'],
-        medio: ['moderado', 'medio'],
-        alto: ['alto', 'hiperativo']
-      };
-      const valoresAceitos = energiaMap[this.filtroEnergia] || [this.filtroEnergia];
-      filtrados = filtrados.filter(pet => valoresAceitos.includes(String(pet.energia)));
+      const energia = normalizarEnergiaFiltro(this.filtroEnergia);
+      filtrados = filtrados.filter(
+        pet => normalizarEnergiaFiltro(pet.energia) === energia && energia !== ''
+      );
     }
 
     // Ordenar por data de cadastro (mais recentes primeiro)
@@ -462,16 +512,16 @@ export class PainelAdotanteComponent implements OnInit {
   carregarSolicitacoes() {
     if (!this.currentUser) return;
 
-    this.adocaoService.getSolicitacoesPorUsuario(this.currentUser.email).subscribe((solicitacoes: SolicitacaoAdocao[]) => {
-      this.solicitacoes = solicitacoes.map(solicitacao => {
-        const petCompleto = this.petsService.getPetFromLocalById(solicitacao.pet.id);
-        if (petCompleto) {
-          solicitacao.pet = petCompleto;
-        }
-        return solicitacao;
-      });
-      this.atualizarEstatisticas();
-      console.log('Solicitações carregadas:', this.solicitacoes);
+    this.adocaoService.getMinhasSolicitacoes().subscribe({
+      next: (solicitacoes: SolicitacaoAdocao[]) => {
+        this.solicitacoes = solicitacoes;
+        this.atualizarEstatisticas();
+      },
+      error: (error) => {
+        console.error('Erro ao carregar solicitações:', error);
+        this.solicitacoes = [];
+        this.atualizarEstatisticas();
+      }
     });
   }
 
@@ -494,82 +544,48 @@ export class PainelAdotanteComponent implements OnInit {
   }
 
   getTaxaSucesso(): number {
-    // Simulação de taxa de adoção bem-sucedida
-    return 75;
+    // Taxa de adoção calculada a partir das solicitações aprovadas
+    const total = this.solicitacoes.length;
+    const aprovadas = this.solicitacoes.filter(s => s.status === 'aprovada').length;
+    return total > 0 ? Math.round((aprovadas / total) * 100) : 0;
   }
 
   getTotalAdocoes(): number {
-    // Simulação de total de adoções realizadas
-    const petsAdotados = JSON.parse(localStorage.getItem('petsCadastrados') || '[]')
-      .filter((pet: any) => pet.status === 'adotado');
-
-    return petsAdotados.length + Math.floor(Math.random() * 50); // Simulação
+    // Total de adoções realizadas a partir das solicitações aprovadas
+    return this.solicitacoes.filter(s => s.status === 'aprovada').length;
   }
 
   // Verificar se usuário é mediador (para mostrar botão de exclusão)
   isUserMediator(): boolean {
-    try {
-      const currentUser = JSON.parse(localStorage.getItem('thunderpets_logged_user') || 'null');
-      return currentUser?.role === 'mediador';
-    } catch {
-      return false;
-    }
+    const currentUser = this.authService.getCurrentUserValue();
+    return currentUser?.role === 'mediador';
   }
 
-  // Excluir pet (apenas para mediadores)
+  // Excluir pet (apenas para mediadores) via API
   excluirPet(event: Event, pet: Pet): void {
-    event.stopPropagation(); // Impedir que o clique no botão abra o modal
+    event.stopPropagation();
 
     if (!this.isUserMediator()) {
       alert('❌ Você não tem permissão para excluir pets.');
       return;
     }
 
-    // Verificar se é um pet da API (IDs pequenos) ou cadastrado (IDs grandes)
-    const isApiPet = pet.id < 100; // IDs da API são pequenos (1, 2, 3...), cadastrados usam Date.now()
-
-    let confirmMessage = `🗑️ Tem certeza que deseja excluir "${pet.nome}"?\n\n`;
-    if (isApiPet) {
-      confirmMessage += 'Este é um pet da base de dados principal. A exclusão será apenas visual (não afeta o banco de dados real).\n\n';
-    } else {
-      confirmMessage += 'Esta ação não pode ser desfeita e o pet será removido permanentemente do sistema.\n\n';
-    }
-    confirmMessage += 'Deseja continuar?';
-
-    const confirmacao = confirm(confirmMessage);
+    const confirmacao = confirm(`🗑️ Tem certeza que deseja excluir "${pet.nome}"? Esta ação não pode ser desfeita.`);
 
     if (!confirmacao) return;
 
-    try {
-      if (isApiPet) {
-        // Para pets da API: apenas remover da lista local (não afeta banco de dados)
+    this.petsService.deletePet(pet.id).subscribe({
+      next: () => {
         this.petsDisponiveis = this.petsDisponiveis.filter(p => p.id !== pet.id);
         this.aplicarFiltros();
-        console.log(`✅ Pet da API "${pet.nome}" removido da visualização`);
-        alert(`✅ "${pet.nome}" foi removido da lista de pets disponíveis (exclusão visual apenas).`);
-      } else {
-        // Para pets cadastrados: remover do localStorage
-        const petsCadastrados = JSON.parse(localStorage.getItem('petsCadastrados') || '[]');
-        const petIndex = petsCadastrados.findIndex((p: any) => p.id === pet.id);
-
-        if (petIndex !== -1) {
-          petsCadastrados.splice(petIndex, 1);
-          localStorage.setItem('petsCadastrados', JSON.stringify(petsCadastrados));
-
-          // Atualizar listas locais
-          this.petsDisponiveis = this.petsDisponiveis.filter(p => p.id !== pet.id);
-          this.aplicarFiltros();
-
-          console.log(`✅ Pet "${pet.nome}" excluído pelo mediador`);
-          alert(`✅ "${pet.nome}" foi excluído com sucesso do sistema.`);
-        } else {
-          alert('❌ Pet não encontrado no sistema.');
-        }
+        console.log(`✅ Pet "${pet.nome}" excluído via API`);
+        alert(`✅ "${pet.nome}" foi excluído com sucesso.`);
+      },
+      error: (error) => {
+        console.error('Erro ao excluir pet:', error);
+        alert('❌ Erro ao excluir pet. Tente novamente.');
       }
-    } catch (error) {
-      console.error('Erro ao excluir pet:', error);
-      alert('❌ Erro ao excluir pet. Tente novamente.');
-    }
+    });
   }
 
 
@@ -586,14 +602,10 @@ export class PainelAdotanteComponent implements OnInit {
     }
   }
 
-  // Verificar se usuário está logado
+  // Verificar se usuário está logado via AuthService
   isUserLoggedIn(): boolean {
-    try {
-      const user = JSON.parse(localStorage.getItem('thunderpets_logged_user') || 'null');
-      return user && user.nome;
-    } catch {
-      return false;
-    }
+    const user = this.authService.getCurrentUserValue();
+    return user !== null && user !== undefined && user.nome !== '';
   }
 
   // Alternar modo de edição de perfil
@@ -606,43 +618,29 @@ export class PainelAdotanteComponent implements OnInit {
   }
 
   // Salvar alterações do perfil
-  salvarPerfil(): void {
+  async salvarPerfil(): Promise<void> {
     if (this.profileForm.invalid) {
       alert('❌ Preencha todos os campos obrigatórios corretamente.');
       return;
     }
 
-    try {
-      const formValue = this.profileForm.value;
-      const updatedUser = {
-        ...this.currentUser,
-        nome: formValue.nome,
-        email: formValue.email,
-        telefone: formValue.telefone
-      };
+    const formValue = this.profileForm.value;
 
-      // O upload será tratado por um serviço
-      if (this.selectedFile) {
-        // Simular o upload e obter uma URL
-        // Em um app real, você chamaria this.authService.uploadProfilePic(this.selectedFile)
-        const fakeUrl = URL.createObjectURL(this.selectedFile);
-        updatedUser.foto = fakeUrl; // Usar a URL temporária como foto
-        this.saveUserToStorage(updatedUser);
+    const resultado = await this.authService.atualizarMeuPerfil({
+      nome: formValue.nome,
+      email: formValue.email,
+      telefone: formValue.telefone
+    });
 
-      } else {
-        this.saveUserToStorage(updatedUser);
-      }
-    } catch (error) {
-      console.error('Erro ao salvar perfil:', error);
-      alert('❌ Erro ao salvar alterações. Tente novamente.');
+    if (!resultado.success) {
+      alert(resultado.error || 'Não foi possível atualizar o perfil.');
+      return;
     }
-  }
 
-  private saveUserToStorage(user: any): void {
-    localStorage.setItem('thunderpets_logged_user', JSON.stringify(user));
-    this.currentUser = user;
+    this.currentUser = this.authService.getCurrentUserValue();
     this.showEditProfile = false;
-    alert('✅ Perfil atualizado com sucesso!');
+    this.selectedFile = null;
+    alert('Perfil atualizado com sucesso!');
   }
 
   // Manipular seleção de arquivo
@@ -665,3 +663,4 @@ export class PainelAdotanteComponent implements OnInit {
     }
   }
 }
+

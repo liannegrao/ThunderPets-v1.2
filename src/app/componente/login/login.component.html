@@ -1,153 +1,351 @@
-<div class="modal-overlay" (click)="closeModal()">
-  <div class="modal-content" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="authTitle">
 
-    <button class="modal-close-btn" type="button" (click)="closeModal()" aria-label="Fechar">×</button>
+<div class="modal-overlay" (click)="closeModal()">
+  <div class="modal-content"
+       (click)="$event.stopPropagation()"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="authTitle">
+
+    <button
+      class="modal-close-btn"
+      type="button"
+      (click)="closeModal()"
+      aria-label="Fechar">
+      ×
+    </button>
 
     <div class="modal-body">
+
       <div class="modal-left">
-        <img src="/img/homem-abracando-seu-pitbull-amigavel.jpg" alt="" class="modal-image">
+        <img
+          src="/img/homem-abracando-seu-pitbull-amigavel.jpg"
+          alt=""
+          class="modal-image">
       </div>
 
       <div class="modal-right">
+
+        <!-- ABAS DE LOGIN E CADASTRO -->
+
         <div class="auth-tabs" role="tablist">
+
           <button
             type="button"
             class="auth-tab"
             role="tab"
             [class.active]="!isCadastroMode"
             [attr.aria-selected]="!isCadastroMode"
-            (click)="toggleMode('login')"
-          >
+            (click)="toggleMode('login')">
             Entrar
           </button>
+
           <button
             type="button"
             class="auth-tab"
             role="tab"
             [class.active]="isCadastroMode"
             [attr.aria-selected]="isCadastroMode"
-            (click)="toggleMode('cadastro')"
-          >
+            (click)="toggleMode('cadastro')">
             Cadastrar
           </button>
+
         </div>
 
-        <div *ngIf="errorMessage" class="auth-message error" role="alert">
+        <!-- MENSAGENS DE FEEDBACK -->
+
+        <div
+          *ngIf="errorMessage"
+          class="auth-message error"
+          role="alert">
           {{ errorMessage }}
         </div>
-        <div *ngIf="successMessage" class="auth-message success" role="status">
+
+        <div
+          *ngIf="successMessage"
+          class="auth-message success"
+          role="status">
           {{ successMessage }}
         </div>
 
-        <form *ngIf="!isCadastroMode" [formGroup]="loginForm" (ngSubmit)="onLogin()" class="auth-form">
+        <!-- FORMULÁRIO DE LOGIN -->
+
+        <form
+          *ngIf="!isCadastroMode"
+          [formGroup]="loginForm"
+          (ngSubmit)="onLogin()"
+          class="auth-form">
+
           <h2 id="authTitle">Entrar</h2>
-          <p class="auth-subtitle">Acesse sua conta ThunderPets.</p>
+
+          <p class="auth-subtitle">
+            Acesse sua conta ThunderPets.
+          </p>
 
           <div class="field">
-            <label for="login-email">E-mail</label>
+
+            <label for="login-email">
+              E-mail
+            </label>
+
             <input
               id="login-email"
               type="email"
               formControlName="email"
               autocomplete="email"
-              [class.error]="loginFormErrors.email && (loginForm.get('email')?.touched || isSubmitted)"
-            >
+              [class.error]="loginFormErrors.email &&
+                (loginForm.get('email')?.touched ||
+                 isSubmitted)">
           </div>
 
           <div class="field">
-            <label for="login-password">Senha</label>
+
+            <label for="login-password">
+              Senha
+            </label>
+
             <input
               id="login-password"
               type="password"
               formControlName="password"
               autocomplete="current-password"
-              [class.error]="loginFormErrors.password && (loginForm.get('password')?.touched || isSubmitted)"
-            >
+              [class.error]="loginFormErrors.password &&
+                (loginForm.get('password')?.touched ||
+                 isSubmitted)">
           </div>
 
-          <button type="submit" class="auth-submit-btn" [disabled]="isLoading">
+          <label class="checkbox-label" for="login-remember">
+            <input
+              id="login-remember"
+              type="checkbox"
+              formControlName="rememberMe">
+            Lembrar-me
+          </label>
+
+          <button
+            type="submit"
+            class="auth-submit-btn"
+            [disabled]="isLoading">
+
             {{ isLoading ? 'Entrando...' : 'Entrar' }}
+
           </button>
 
           <p class="auth-toggle-text">
+
             Não tem conta?
-            <button type="button" class="text-link" (click)="toggleMode('cadastro')">Cadastrar-se</button>
+
+            <button
+              type="button"
+              class="text-link"
+              (click)="toggleMode('cadastro')">
+              Cadastrar-se
+            </button>
+
           </p>
+
         </form>
 
-        <form *ngIf="isCadastroMode" [formGroup]="cadastroForm" (ngSubmit)="onCadastro()" class="auth-form">
+        <!-- FORMULÁRIO DE CADASTRO -->
+
+        <form
+          *ngIf="isCadastroMode"
+          [formGroup]="cadastroForm"
+          (ngSubmit)="onCadastro()"
+          class="auth-form">
+
           <h2 id="authTitle">Criar conta</h2>
-          <p class="auth-subtitle">Junte-se ao ThunderPets.</p>
+
+          <p class="auth-subtitle">
+            Junte-se ao ThunderPets.
+          </p>
+
+          <!-- NOME COMPLETO -->
 
           <div class="field">
-            <label for="cadastro-nome">Nome completo</label>
+
+            <label for="cadastro-nome">
+              Nome completo
+            </label>
+
             <input
               id="cadastro-nome"
               type="text"
               formControlName="nome"
               autocomplete="name"
-              [class.error]="cadastroFormErrors.nome && (cadastroForm.get('nome')?.touched || isSubmitted)"
-            >
+              maxlength="120"
+              [class.error]="cadastroFormErrors.nome &&
+                (cadastroForm.get('nome')?.touched ||
+                 isSubmitted)">
+
           </div>
 
+          <!-- E-MAIL -->
+
           <div class="field">
-            <label for="cadastro-email">E-mail</label>
+
+            <label for="cadastro-email">
+              E-mail
+            </label>
+
             <input
               id="cadastro-email"
               type="email"
               formControlName="email"
               autocomplete="email"
-              [class.error]="cadastroFormErrors.email && (cadastroForm.get('email')?.touched || isSubmitted)"
-            >
+              maxlength="255"
+              [class.error]="cadastroFormErrors.email &&
+                (cadastroForm.get('email')?.touched ||
+                 isSubmitted)">
+
           </div>
 
+          <!-- SENHA -->
+
           <div class="field">
-            <label for="cadastro-password">Senha</label>
+
+            <label for="cadastro-password">
+              Senha
+            </label>
+
             <input
               id="cadastro-password"
               type="password"
               formControlName="password"
               autocomplete="new-password"
-              placeholder="Mínimo de 6 caracteres"
-              [class.error]="cadastroFormErrors.password && (cadastroForm.get('password')?.touched || isSubmitted)"
-            >
+              placeholder="Mínimo de 8 caracteres"
+              minlength="8"
+              maxlength="128"
+              [class.error]="cadastroFormErrors.password &&
+                (cadastroForm.get('password')?.touched ||
+                 isSubmitted)">
+
           </div>
+
+          <!-- TIPO DE USUÁRIO -->
 
           <div class="field">
-            <label for="cadastro-tipo">Como você quer participar?</label>
-            <select id="cadastro-tipo" formControlName="tipo">
-              <option value="adotante">Quero adotar</option>
-              <option value="doador">Quero doar um pet</option>
-              <option value="mediador">Sou mediador</option>
+
+            <label for="cadastro-tipo">
+              Como você quer participar?
+            </label>
+
+            <select
+              id="cadastro-tipo"
+              formControlName="tipo">
+
+              <option value="adotante">
+                Quero adotar
+              </option>
+
+              <option value="doador">
+                Quero doar um pet
+              </option>
+
+              <option value="mediador">
+                Sou mediador
+              </option>
+
             </select>
+
           </div>
+
+          <!-- CÓDIGO DE CONVITE DO MEDIADOR -->
+
+          <div
+            class="field"
+            *ngIf="cadastroForm.get('tipo')?.value === 'mediador'">
+
+            <label for="cadastro-convite">
+              Código de convite
+            </label>
+
+            <input
+              id="cadastro-convite"
+              type="password"
+              formControlName="codigoConvite"
+              placeholder="Informe o código de convite"
+              autocomplete="off"
+              maxlength="256"
+              [class.error]="cadastroFormErrors.codigoConvite &&
+                (cadastroForm.get('codigoConvite')?.touched ||
+                 isSubmitted)">
+
+            <small>
+              Utilize o código de convite fornecido
+              pelo administrador do ThunderPets.
+            </small>
+
+          </div>
+
+          <!-- POLÍTICA DE PRIVACIDADE E LGPD -->
 
           <label class="checkbox-label">
-            <input type="checkbox" formControlName="lgpd">
-            <span>Concordo com o tratamento de dados conforme a LGPD
-              (<a href="#" (click)="openPoliticaPrivacidade(); $event.preventDefault()">Política de Privacidade e Termos</a>)
+
+            <input
+              type="checkbox"
+              formControlName="lgpd">
+
+            <span>
+              Concordo com o tratamento de dados
+              conforme a LGPD
+              (
+              <a
+                href="#"
+                (click)="openPoliticaPrivacidade();
+                         $event.preventDefault()">
+                Política de Privacidade e Termos
+              </a>
+              )
             </span>
+
           </label>
 
-          <div *ngIf="cadastroFormErrors.lgpd && (cadastroForm.get('lgpd')?.touched || isSubmitted)" class="auth-message error">
+          <div
+            *ngIf="cadastroFormErrors.lgpd &&
+              (cadastroForm.get('lgpd')?.touched ||
+               isSubmitted)"
+            class="auth-message error">
+
             Você deve concordar com os termos.
+
           </div>
 
-          <button type="submit" class="auth-submit-btn" [disabled]="isLoading">
+          <!-- BOTÃO DE CADASTRO -->
+
+          <button
+            type="submit"
+            class="auth-submit-btn"
+            [disabled]="isLoading">
+
             {{ isLoading ? 'Cadastrando...' : 'Cadastrar' }}
+
           </button>
 
           <p class="auth-toggle-text">
+
             Já tem conta?
-            <button type="button" class="text-link" (click)="toggleMode('login')">Entrar</button>
+
+            <button
+              type="button"
+              class="text-link"
+              (click)="toggleMode('login')">
+              Entrar
+            </button>
+
           </p>
+
         </form>
+
       </div>
+
     </div>
+
+    <!-- MODAL DE POLÍTICA DE PRIVACIDADE -->
 
     <app-politica-privacidade
       *ngIf="showPoliticaPrivacidade"
       (closed)="onPoliticaPrivacidadeClosed()">
     </app-politica-privacidade>
+
   </div>
 </div>

@@ -13,7 +13,7 @@
       <div id="navCollapse" class="nav-collapse" [class.open]="isMenuOpen">
         <div class="nav-links">
           <a routerLink="/" fragment="missao" (click)="closeMenu()">Missão</a>
-          <a routerLink="/" fragment="adote" (click)="closeMenu()">Adote</a>
+          <a routerLink="/adotar" (click)="closeMenu()">Adote</a>
           <a routerLink="/" fragment="ajude" (click)="closeMenu()">Ajude</a>
         </div>
         <div class="nav-buttons" *ngIf="(currentUser$ | async) as user; else buttonsNoAuth">

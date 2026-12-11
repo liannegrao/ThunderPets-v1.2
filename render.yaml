@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: thunderpets
+    runtime: static
+    branch: cursor/professional-ui-polish
+    buildCommand: npm ci && npm run build:render
+    staticPublishPath: dist/thunderpets-angular/browser
+    envVars:
+      - key: THUNDERPETS_API_URL
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

@@ -1,225 +1,92 @@
-# ThunderPets 🐾
+# ThunderPets
 
-Uma plataforma de adoção terapêutica de pets que conecta pessoas com animais para terapia emocional e companhia.
+Plataforma de adoção de cães e gatos. O Angular fala com a PetsAPI (ASP.NET Core). A API persiste usuários, animais, adoções e depoimentos no MySQL, autentica com JWT e consulta raças na The Dog API e na The Cat API.
 
-## 📋 Visão Geral
+As fotos dos animais ficam no disco da API, em `%LOCALAPPDATA%/ThunderPets/Imagens`, e são servidas por `GET /api/Pets/imagens/{nome}`.
 
-ThunderPets é uma aplicação web inovadora projetada para facilitar a adoção terapêutica de pets. A plataforma utiliza algoritmos inteligentes de matching baseados nas necessidades emocionais dos usuários (scores de depressão, ansiedade, solidão) para pareá-los com pets adequados para adoção. O sistema suporta múltiplas funções de usuário incluindo adotantes, doadores e mediadores, fornecendo um ecossistema abrangente para adoção de pets com foco no bem-estar emocional.
+Este repositório é o frontend. A API fica em um projeto separado: `PetsAPI`.
 
-## ✨ Funcionalidades
+## Stack
 
-- **Matching Terapêutico**: Pareamento inteligente de pets baseado em scores de saúde emocional
-- **Sistema Multi-Função**: Painéis separados para adotantes, doadores e mediadores
-- **Integração Cloudinary**: Hospedagem e gerenciamento otimizado de imagens
-- **Design Responsivo**: Interface amigável para desktop e mobile
-- **Comentários em Tempo Real**: Sistema de discussão para perfis de pets
-- **Sistema de Autenticação**: Login seguro e acesso baseado em funções
-- **Gerenciamento de Banco**: SQLite com sincronização automática
-- **97 Pets Pré-carregados**: Banco abrangente de pets com imagens
+| Parte | Tecnologia |
+| --- | --- |
+| Interface | Angular 19, em `http://localhost:4200` |
+| API | ASP.NET Core (`net10.0`), HTTPS `https://localhost:7032` e HTTP `http://localhost:5007` |
+| Banco | MySQL, via Entity Framework Core |
+| Autenticação | JWT (perfil no claim `role`, usuário no claim `sub`) |
+| Raças | The Dog API e The Cat API |
+| Fotos | Upload do doador para a pasta local da API |
 
-## 🛠️ Stack Tecnológico
+Não altere essas portas locais.
 
-### Frontend
-- **Angular 19**: Framework web moderno para construção da interface do usuário
-- **TypeScript**: Linguagem de programação fortemente tipada
-- **CSS**: Estilização personalizada com design responsivo
+## Papéis
 
-### Backend
-- **Node.js**: Ambiente de execução JavaScript para desenvolvimento server-side
-- **Express.js**: Framework de aplicação web
-- **SQLite**: Banco de dados relacional leve
-- **Cloudinary**: Gerenciamento e otimização de imagens baseado em nuvem
+- **Doador:** cadastra e atualiza os próprios animais. O cadastro nasce `pendente`.
+- **Mediador:** aprova ou rejeita o cadastro do animal e, depois, a solicitação de adoção.
+- **Adotante:** vê animais aprovados e pede adoção. O animal só sai da vitrine quando a adoção é aprovada.
 
-### Bibliotecas Adicionais
-- **bcrypt**: Hashing de senhas
-- **CORS**: Compartilhamento de recursos entre origens
-- **Helmet**: Middleware de segurança
-- **Multer**: Gerenciamento de upload de arquivos
-- **UUID**: Geração de identificadores únicos
+Animal `pendente` ou `rejeitado` não aparece em `/adotar`. Animal aprovado e não adotado aparece como disponível. Raça vinda da The Dog API ou da The Cat API aparece como indisponível e não gera solicitação.
 
-## 📋 Pré-requisitos
+## Como executar
 
-- **Node.js** (versão 18 ou superior)
-- **npm** ou **yarn** como gerenciador de pacotes
-- **Conta Cloudinary** para hospedagem de imagens
+### 1. PetsAPI
 
-## 🚀 Instalação
+Na pasta do projeto `PetsAPI`:
 
-1. **Clone o repositório**
-   ```bash
-   git clone https://github.com/liannegrao/ThunderPets-v1.2.git
-   cd ThunderPets-v1.2
-   ```
-
-2. **Instale as dependências**
-   ```bash
-   npm install
-   ```
-
-3. ### 3. Configure o Cloudinary
-
-O projeto utiliza o Cloudinary para armazenar e otimizar as imagens dos pets.  
-Siga os passos abaixo para configurar corretamente:
-
-1. Abra a pasta `thunderpets-api/`
-2. Crie um arquivo chamado `.env`
-3. Cole a seguinte variável exatamente **em uma única linha**:
-
-```env
-CLOUDINARY_URL=cloudinary://451688694316172:26uQM5CwTzT_UJb3RyWPKkMacHY@dblescwur
-
-4. **Verifique a configuração**
-   ```bash
-   cd thunderpets-api
-   node -e "require('dotenv').config(); console.log('✅ Cloudinary:', process.env.CLOUDINARY_URL ? 'Configurado' : 'NÃO configurado');"
-   ```
-
-## 🏃‍♂️ Executando a Aplicação
-
-### Modo Desenvolvimento
-
-1. **Inicie o servidor da API** (em um terminal):
-   ```bash
-   cd thunderpets-api
-   npm start
-   ```
-   A API funcionará em `http://localhost:3001`
-
-2. **Inicie a aplicação Angular** (em outro terminal):
-   ```bash
-   npm start
-   ```
-   O frontend funcionará em `http://localhost:4200`
-
-3. ** Sincronize imagens dos pets** (execute uma vez após a primeira configuração):
-   ```bash
-   cd thunderpets-api
-   node update-pets-images.js
-   ```
-
-### Configuração Automatizada de Desenvolvimento
-
-Para uma configuração completa com inicialização do banco e sincronização de imagens, use:
-```bash
-npm run dev
+```powershell
+dotnet run --launch-profile https
 ```
 
-Este comando irá:
-- Limpar e recriar o banco de dados
-- Sincronizar imagens do Cloudinary
-- Iniciar tanto a API quanto os servidores Angular
+O perfil `https` sobe `https://localhost:7032` e `http://localhost:5007`. O Swagger abre só em Development.
 
-## 🌐 Acessando a Aplicação
+Em Development a API lê user-secrets e mantém `http://localhost:4200` no CORS, mesmo que a lista de origens venha vazia. Em Production as origens saem só de `Cors:Origins`.
 
-- **Aplicação Principal**: http://localhost:4200
-- **Painel do Adotante**: http://localhost:4200/painel-adotante
-- **Painel do Doador**: http://localhost:4200/painel-doador
-- **Painel do Mediador**: http://localhost:4200/painel-mediador
-- **Documentação da API**: http://localhost:3001/api/pets
+### 2. Angular
 
-## 📁 Estrutura do Projeto
+Na pasta deste repositório:
 
-```
-ThunderPets-v1.2/
-├── src/                          # Frontend Angular
-│   ├── app/
-│   │   ├── componente/           # Componentes da Aplicação
-│   │   │   ├── home/            # Página inicial
-│   │   │   ├── login/           # Autenticação
-│   │   │   ├── painel-adotante/ # Painel do adotante
-│   │   │   ├── painel-doador/   # Painel do doador
-│   │   │   └── painel-mediador/ # Painel do mediador
-│   │   ├── pages/               # Componentes de Página
-│   │   │   ├── cadastrar-pet/   # Cadastro de pets
-│   │   │   ├── comentar/        # Sistema de comentários
-│   │   │   ├── header/          # Cabeçalho de navegação
-│   │   │   └── footer/          # Rodapé da página
-│   │   ├── services/            # Serviços Angular
-│   │   │   ├── auth.service.ts  # Autenticação
-│   │   │   ├── pets.service.ts  # Gerenciamento de pets
-│   │   │   └── adocao.service.ts # Processo de adoção
-│   │   └── guards/              # Guards de Rota
-│   │       └── auth.guard.ts    # Guard de autenticação
-│   ├── styles.css               # Estilos globais
-│   └── index.html               # Template HTML principal
-├── thunderpets-api/             # API Backend
-│   ├── routes/                  # Rotas da API
-│   │   ├── pets.js             # Endpoints de pets
-│   │   ├── adoptions.js        # Endpoints de adoções
-│   │   ├── donations.js        # Endpoints de doações
-│   │   └── mediators.js        # Endpoints de mediadores
-│   ├── db.js                   # Gerenciamento do banco
-│   ├── server.js               # Servidor Express
-│   ├── cloudinary.js           # Integração Cloudinary
-│   ├── update-pets-images.js   # Sincronização de imagens
-│   ├── schema.sql             # Schema do banco
-│   ├── .env                   # Variáveis de ambiente
-│   └── package.json           # Dependências da API
-├── public/                     # Assets estáticos
-│   └── img/                   # Imagens estáticas
-├── package.json               # Dependências e scripts raiz
-└── angular.json              # Configuração Angular
+```powershell
+npm install
+npx ng serve
 ```
 
-## 🔧 Scripts Disponíveis
+O `ng serve` usa `src/environments/environment.ts`. A origem da API em desenvolvimento é `https://localhost:7032/api`. Serviços, interceptor JWT e chamadas de pets, autenticação, adoção, depoimentos e raças usam esse único `apiUrl`.
 
-### Scripts do Nível Raiz
-```bash
-npm start          # Inicia servidor de desenvolvimento Angular
-npm run build      # Build para produção
-npm run test       # Executa testes Angular
-npm run dev        # Configuração completa de desenvolvimento (API + Frontend + DB)
-npm run api        # Inicia apenas o servidor da API
-npm run sync       # Sincroniza imagens Cloudinary
-npm run clean      # Limpa duplicatas do banco
+Abra `http://localhost:4200`.
+
+### 3. Build de produção
+
+```powershell
+npx ng build
 ```
 
-### Scripts da API
-```bash
-cd thunderpets-api
-npm start          # Inicia servidor da API
-npm run dev        # Inicia com nodemon (reinício automático)
-npm run init-db    # Inicializa banco de dados
-```
+O build de produção troca `environment.ts` por `src/environments/environment.production.ts`. Antes de publicar, substitua o token `__THUNDERPETS_API_URL__` pela origem real da API, sem barra no final. Exemplo de formato: `https://api.seudominio/api`.
 
-## 🔧 Configuração
+Na API, publique com `ASPNETCORE_ENVIRONMENT=Production`. O arquivo `appsettings.Production.json` deixa as chaves vazias de propósito. Preencha pelas variáveis abaixo. A API não sobe se a connection string, a chave JWT, o issuer ou o audience estiverem vazios.
 
-### Banco de Dados
-- **Tipo**: SQLite
-- **Localização**: `thunderpets-api/thunderpets.db`
-- **Auto-inicialização**: Banco criado automaticamente na primeira execução
-- **Persistência de dados**: Modifique `thunderpets-api/server.js` linhas 67-72 para alterar comportamento de persistência
+## Variáveis de ambiente
 
-### Gerenciamento de Imagens
-- **Provedor**: Cloudinary
-- **Pasta padrão**: `ThunderPets/`
-- **Formatos suportados**: JPG, PNG, JPEG
-- **Otimização automática**: Habilitada por padrão
-- **Sincronização**: Execute `node update-pets-images.js` para sincronizar imagens com pets
+Use user-secrets em Development ou variáveis de ambiente em Production. Os nomes abaixo não trazem valores. Não grave esses valores em `appsettings.json`, no Angular ou neste README.
 
-### Portas
-- **Frontend**: 4200 (ou próxima disponível)
-- **API**: 3001
-- **Banco**: Baseado em arquivo (SQLite)
+| Variável | Uso |
+| --- | --- |
+| `ConnectionStrings__ConexaoBanco` | MySQL |
+| `Jwt__Chave` | Chave HMAC em Base64, com pelo menos 32 bytes |
+| `Jwt__Issuer` | Emissor do token |
+| `Jwt__Audience` | Audiência do token |
+| `Jwt__ExpiracaoMinutos` | Opcional. Padrão: 60 |
+| `Mediador__CodigoConvite` | Convite exigido no cadastro de mediador |
+| `Mediador__EmailAutorizado` | E-mail autorizado a usar o convite |
+| `Apis__DogApiKey` | Chave da The Dog API |
+| `Apis__CatApiKey` | Chave da The Cat API |
+| `Cors__Origins__0` | Primeira origem permitida em Production. Repita o índice para outras |
 
-## 🤝 Contribuição
+No user-secrets do `dotnet` os mesmos dados usam a forma aninhada, por exemplo `Jwt:Chave` e `Apis:DogApiKey`.
 
-1. Fork o projeto
-2. Crie sua branch de feature (`git checkout -b feature/FuncionalidadeIncrivel`)
-3. Commit suas mudanças (`git commit -m 'Adiciona funcionalidade incrível'`)
-4. Push para a branch (`git push origin feature/FuncionalidadeIncrivel`)
-5. Abra um Pull Request
+## Fluxos
 
-## 📝 Licença
+O roteiro de apresentação, os filtros e a matriz do que foi testado estão em [docs/sprint-04.md](docs/sprint-04.md).
 
-Este projeto está licenciado sob a Licença MIT - veja o arquivo [LICENSE](LICENSE) para detalhes.
+## Scripts antigos
 
-## 📞 Suporte
-
-Para dúvidas, problemas ou sugestões:
-- Abra uma issue no GitHub
-- Contato: suporte@thunderpets.com
-
----
-
-**ThunderPets** - Transformando vidas através da conexão entre humanos e animais 🐾❤️
+`npm run dev`, `npm run api`, `npm run sync` e `npm run clean` apontam para uma API Node que não faz parte desta versão. Não use esses comandos. Eles não falam com a PetsAPI nem com o MySQL.

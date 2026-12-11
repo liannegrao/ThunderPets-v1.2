@@ -229,7 +229,7 @@
         </div>
         <div class="summary-item">
           <h3>🐾 Doadores e Adotantes</h3>
-          <p>{{ getUsuariosPorRole('doador').length + getUsuariosPorRole('comum').length }} usuários</p>
+          <p>{{ getDoadoresEAdotantesAtivosCount() }} usuários</p>
         </div>
       </div>
 
@@ -246,7 +246,6 @@
                 <p>{{ user.email }}</p>
                 <p class="user-role">{{ getRoleLabel(user.role) }}</p>
               </div>
-              <button class="btn-delete-user" (click)="excluirUsuario(user.email)">🗑️</button>
             </div>
           </div>
         </div>
@@ -257,14 +256,20 @@
         <div class="users-list">
           <h3>🐾 Doadores e Adotantes</h3>
           <div class="users-grid">
-            <div *ngFor="let user of getUsuariosPorRole('doador').concat(getUsuariosPorRole('adotante')).concat(getUsuariosPorRole('comum'))" class="user-card">
+            <div *ngFor="let user of getDoadoresEAdotantes()" class="user-card">
               <div class="user-avatar">🐾</div>
               <div class="user-info">
                 <h4>{{ user.nome }}</h4>
                 <p>{{ user.email }}</p>
                 <p class="user-role">{{ getRoleLabel(user.role) }}</p>
+                <p class="user-status-inativo" *ngIf="user.ativo === false">Desativado</p>
               </div>
-              <button class="btn-delete-user" (click)="excluirUsuario(user.email)">🗑️</button>
+              <button
+                *ngIf="podeDesativar(user)"
+                class="btn-delete-user"
+                type="button"
+                (click)="excluirUsuario(user)"
+                title="Desativar usuário">🗑️</button>
             </div>
           </div>
         </div>
@@ -338,7 +343,7 @@
           </div>
           <div class="report-stat">
             <h4>Usuários Ativos</h4>
-            <p class="stat-number">{{ usuarios.length }}</p>
+            <p class="stat-number">{{ getUsuariosAtivosCount() }}</p>
           </div>
         </div>
         <div class="report-message">

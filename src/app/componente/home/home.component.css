@@ -159,6 +159,10 @@ main > section:last-of-type {
   box-shadow: 0 8px 20px rgba(0,0,0,0.15);
 }
 
+.pet-card-image {
+  position: relative;
+}
+
 .pet-card img {
   width: 100%;
   height: 180px;
@@ -841,6 +845,21 @@ main > section:last-of-type {
   color: white;
 }
 
+.badge-disponivel {
+  background: #059669;
+  color: #ffffff;
+}
+
+.badge-indisponivel {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.fonte-discreta {
+  color: #6b7280;
+  font-size: 0.85rem;
+}
+
 .pet-match-content {
   padding: 1.5rem;
 }
@@ -966,15 +985,31 @@ main > section:last-of-type {
 .no-testimonials {
   text-align: center;
   padding: 2rem 1.25rem;
-  background: var(--color-gray-50);
-  border: 1px solid var(--color-border);
+  background: #e5e7eb;
+  border: 1px solid #9ca3af;
   border-radius: var(--radius-xl);
 }
 
 .empty-match p,
 .no-testimonials p {
-  color: var(--color-text-secondary);
+  color: #111827;
   margin-bottom: 0.5rem;
+}
+
+.matching-note {
+  color: #374151;
+  font-size: 0.9rem;
+  margin-bottom: 1rem;
+}
+
+:host-context(body.home-scroll) .empty-match {
+  background: color-mix(in srgb, #1f2937 calc(var(--scroll-dark) * 100%), #e5e7eb);
+  border-color: color-mix(in srgb, #6b7280 calc(var(--scroll-dark) * 100%), #9ca3af);
+}
+
+:host-context(body.home-scroll) .empty-match p,
+:host-context(body.home-scroll) .matching-results .matching-note {
+  color: color-mix(in srgb, #f9fafb calc(var(--scroll-dark) * 100%), #111827);
 }
 
 /* ===== Responsive Modal ===== */
@@ -1059,7 +1094,6 @@ main > section:last-of-type {
 :host-context(body.home-scroll) .section strong,
 :host-context(body.home-scroll) .section label,
 :host-context(body.home-scroll) .match-section h2,
-:host-context(body.home-scroll) .match-section p,
 :host-context(body.home-scroll) .match-section label,
 :host-context(body.home-scroll) .pet-card h3,
 :host-context(body.home-scroll) .pet-card p,
@@ -1093,4 +1127,14 @@ main > section:last-of-type {
 :host-context(body.home-scroll) #adote .section-header h2,
 :host-context(body.home-scroll) #adote .section-header p {
   color: color-mix(in srgb, #fb923c calc(var(--scroll-dark) * 100%), #c2410c);
+}
+
+:host-context(body.home-scroll) .empty-match {
+  background: color-mix(in srgb, #1f2937 calc(var(--scroll-dark) * 100%), #e5e7eb);
+  border-color: color-mix(in srgb, #9ca3af calc(var(--scroll-dark) * 100%), #6b7280);
+}
+
+:host-context(body.home-scroll) .empty-match p,
+:host-context(body.home-scroll) .matching-note {
+  color: color-mix(in srgb, #f9fafb calc(var(--scroll-dark) * 100%), #111827);
 }
