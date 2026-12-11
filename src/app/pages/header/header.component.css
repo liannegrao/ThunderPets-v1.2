@@ -18,18 +18,23 @@
 
 .logo {
   display: flex;
+  flex-direction: row;
   align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-lg);
+  gap: 0.45rem;
+  max-height: 100%;
+  font-size: 1.05rem;
   font-weight: var(--font-bold);
+  line-height: 1;
   color: var(--color-primary);
   text-decoration: none;
-  white-space: nowrap; /* Impede a quebra de linha */
+  white-space: nowrap;
 }
 
 .logo-img {
-  height: 36px; /* Altura ajustada para mobile */
-  width: auto;
+  height: 36px;
+  width: 36px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 
 .nav-toggle {
@@ -141,6 +146,15 @@
 @media (min-width: 1200px) {
   .header {
     --header-height: 72px; /* Altura maior para desktop */
+  }
+
+  .logo {
+    font-size: 1.25rem;
+  }
+
+  .logo-img {
+    height: 44px;
+    width: 44px;
   }
 
   .nav-toggle {

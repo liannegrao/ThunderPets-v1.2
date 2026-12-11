@@ -1,4 +1,4 @@
-<main>
+﻿<main>
   <!-- Hero Section with Carousel -->
   <section class="hero">
     <div class="carousel-fade">
@@ -83,11 +83,11 @@
   <section class="match-section container">
     <div class="match-box">
       <h2>Encontre seu companheiro</h2>
-      <p>Descreva sua rotina e o tipo de energia que você busca. Vamos indicar pets compatíveis.</p>
+      <p>Escolha o nível de energia. A PetsAPI indica pets cadastrados e aprovados com esse perfil.</p>
 
       <form class="match-form" [formGroup]="matchingForm" (ngSubmit)="onMatchSubmit()">
-        <label for="situacao">Qual sua situação emocional atual?</label>
-        <select id="situacao" formControlName="situacao" required>
+        <label for="situacao">Situação emocional (opcional, ainda não entra no filtro)</label>
+        <select id="situacao" formControlName="situacao">
           <option value="">Selecione...</option>
           <option value="depressao">Luto ou Depressão</option>
           <option value="ansiedade">Ansiedade ou Stress</option>
@@ -96,7 +96,7 @@
           <option value="terapia">Suporte Terapêutico Adicional</option>
         </select>
 
-        <label for="energia">Que tipo de energia terapêutica você precisa?</label>
+        <label for="energia">Que tipo de energia você busca?</label>
         <select id="energia" formControlName="energia" required>
           <option value="">Selecione...</option>
           <option value="calmo-caseiro">Calma e Serenidade</option>
@@ -104,7 +104,7 @@
           <option value="ativo-aventurado">Energia Viva e Motivadora</option>
         </select>
 
-        <label>Sua disponibilidade para interação:</label>
+        <label>Disponibilidade (opcional, ainda não entra no filtro)</label>
         <div class="companheiros-options">
           <label class="checkbox-label" *ngFor="let option of disponibilidadeOptions">
             <input
@@ -131,51 +131,48 @@
       <div *ngIf="showResults" id="matching-results" class="matching-results">
         <h3>Pets compatíveis</h3>
 
-        <!-- Lista de Pets Matched -->
         <div class="pets-matched-grid">
-          <div class="pet-match-card" *ngFor="let pet of matchedPets">
+          <div class="pet-match-card" *ngFor="let item of matchedPets">
             <div class="pet-match-image">
-              <!-- Imagem real com fallback -->
               <img
-                [ngSrc]="pet.foto_url || '/img/THUNDERPETS (4) (1).png'"
-                [alt]="'Foto de ' + pet.nome"
+                [src]="item.foto || '/img/THUNDERPETS (4) (1).png'"
+                [alt]="'Foto de ' + item.nome"
                 width="200"
                 height="200"
                 class="pet-img"
               />
-              <div class="pet-status-badge" [ngClass]="getTherapyBadge(pet)">
-                {{ getTherapyLabel(pet) }}
+              <div
+                class="pet-status-badge"
+                [ngClass]="item.disponivel ? 'badge-disponivel' : 'badge-indisponivel'">
+                {{ item.disponivel ? 'Disponível' : 'Indisponível' }}
               </div>
             </div>
 
             <div class="pet-match-content">
               <div class="pet-match-header">
-                <h3>{{ pet.nome }}</h3>
-                <div class="pet-species">{{ pet.especie | titlecase }} • {{ pet.raca }}</div>
+                <h3>{{ item.nome }}</h3>
+                <div class="pet-species">{{ item.especie | titlecase }} • {{ item.raca }}</div>
               </div>
 
-              <div class="pet-benefits">
-                <span class="benefit-chip">{{ pet.beneficioEmocional }}</span>
-              </div>
-
-              <div class="compatibility-scores">
-                <div class="score-item" *ngFor="let score of getTopScores(pet)">
-                  <span class="score-label">{{ score.label }}</span>
-                  <div class="score-bar">
-                    <div class="score-fill" [style.width.%]="score.value"></div>
-                  </div>
-                  <span class="score-value">{{ score.value }}%</span>
-                </div>
-              </div>
-
-              <p class="pet-description">{{ pet.personalidade | slice:0:120 }}</p>
+              <p class="pet-description">{{ item.descricao | slice:0:160 }}</p>
 
               <div class="pet-actions">
-                <button class="btn-outline" type="button" (click)="openPetDetails(pet)">
+                <button class="btn-outline" type="button" (click)="openMatchDetails(item)">
                   Ver detalhes
                 </button>
-                <button class="btn-primary" type="button" (click)="requestAdoption(pet)">
-                  Solicitar adoção
+                <button
+                  *ngIf="item.disponivel"
+                  class="btn-primary"
+                  type="button"
+                  (click)="requestAdoption(item)">
+                  Quero adotar
+                </button>
+                <button
+                  *ngIf="!item.disponivel"
+                  class="btn-primary"
+                  type="button"
+                  disabled>
+                  Adoção indisponível
                 </button>
               </div>
             </div>
@@ -183,14 +180,16 @@
         </div>
 
         <div *ngIf="matchedPets.length === 0" class="empty-match">
-          <p>Nenhum pet compatível encontrado com esses filtros.</p>
-          <p>Ajuste as preferências e tente de novo.</p>
+          <p>Nenhum pet compatível encontrado com esse nível de energia.</p>
+          <p *ngIf="matchingErro">{{ matchingErro }}</p>
+          <p>Quando houver animais aprovados no cadastro, eles aparecerão aqui.</p>
         </div>
 
         <div *ngIf="hasMoreResults" style="text-align: center; margin-top: 1.5rem;">
           <button
             id="showMoreResults"
             class="button button-primary"
+            type="button"
             (click)="onShowMoreResults()"
           >
             Ver mais opções
@@ -208,12 +207,32 @@
     </div>
     <div class="pet-grid">
       <div *ngFor="let pet of showcasedPets" class="pet-card">
-        <img [ngSrc]="getLocalImage(pet)" [alt]="'Foto de ' + pet.nome" width="300" height="200">
+        <div class="pet-card-image">
+          <img [ngSrc]="getLocalImage(pet)" [alt]="'Foto de ' + pet.nome" width="300" height="200">
+          <div
+            class="pet-status-badge"
+            [ngClass]="estaDisponivel(pet) ? 'badge-disponivel' : 'badge-indisponivel'">
+            {{ estaDisponivel(pet) ? 'Disponível' : 'Indisponível' }}
+          </div>
+        </div>
         <div class="pet-card-content">
           <h3>{{ pet.nome }}</h3>
           <p><strong>Benefício:</strong> {{ pet.beneficioEmocional || 'Companheiro terapêutico' }}<br><strong>Perfil:</strong> {{ pet.porte }} • {{ pet.idade }} meses</p>
           <p>{{ pet.personalidade }}</p>
-          <button class="button button-primary" type="button" (click)="adoptPet(pet)">Adotar {{ pet.nome }}</button>
+          <button
+            *ngIf="estaDisponivel(pet)"
+            class="button button-primary"
+            type="button"
+            (click)="adoptPet(pet)">
+            Quero adotar
+          </button>
+          <button
+            *ngIf="!estaDisponivel(pet)"
+            class="button button-primary"
+            type="button"
+            disabled>
+            Adoção indisponível
+          </button>
         </div>
       </div>
     </div>
@@ -266,10 +285,67 @@
         Entrar para ajudar
       </a>
       <a *ngIf="getUserRole() !== 'mediador'" [routerLink]="isUserLoggedIn() ? '/comentar' : '/auth'" class="button button-secondary">Deixar depoimento</a>
-      <a [routerLink]="isUserLoggedIn() ? '/painel-adotante' : '/auth'" class="btn-outline">Ver pets para adotar</a>
+      <a routerLink="/adotar" class="btn-outline">Ver pets para adotar</a>
     </div>
   </section>
+
 </main>
+
+<!-- Matching illustrative details -->
+<div *ngIf="showPetModal && selectedMatch && selectedMatch.origem === 'ilustrativo'" class="pet-modal-overlay" (click)="onBackdropClick($event)">
+  <div class="pet-modal-content">
+    <div class="pet-modal-header">
+      <h2>{{ selectedMatch.nome }}</h2>
+      <button class="modal-close-btn" type="button" (click)="closePetModal()" aria-label="Fechar">✕</button>
+    </div>
+    <div class="pet-modal-body">
+      <div class="pet-modal-main">
+        <div class="pet-modal-image">
+          <img
+            [src]="selectedMatch.foto"
+            [alt]="'Foto de ' + selectedMatch.nome"
+            width="300"
+            height="300"
+            class="pet-large-image">
+        </div>
+        <div class="pet-modal-info">
+          <div class="pet-info-grid">
+            <div class="info-card">
+              <h3>Dados da raça</h3>
+              <p><strong>Raça:</strong> {{ selectedMatch.raca }}</p>
+              <p><strong>Espécie:</strong> {{ selectedMatch.especie | titlecase }}</p>
+              <p><strong>Origem:</strong> {{ selectedMatch.origemRaca || 'Não informada' }}</p>
+              <p><strong>Expectativa de vida:</strong> {{ selectedMatch.expectativaVida || 'Não informada' }}</p>
+              <p><strong>Peso:</strong> {{ selectedMatch.peso || 'Não informado' }}</p>
+              <p class="fonte-discreta">Fonte: {{ selectedMatch.fonte }}</p>
+            </div>
+            <div class="info-card full-width">
+              <h3>Temperamento</h3>
+              <p>{{ selectedMatch.descricao }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="pet-modal-actions">
+        <button
+          *ngIf="selectedMatch.disponivel"
+          class="btn-primary"
+          type="button"
+          (click)="requestAdoption(selectedMatch)">
+          Quero adotar
+        </button>
+        <button
+          *ngIf="!selectedMatch.disponivel"
+          class="btn-primary"
+          type="button"
+          disabled>
+          Adoção indisponível
+        </button>
+        <button class="btn-outline" type="button" (click)="closePetModal()">Fechar</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- Pet Details Modal -->
 <div *ngIf="showPetModal && selectedPet" class="pet-modal-overlay" (click)="onBackdropClick($event)">
@@ -296,29 +372,19 @@
             <div class="info-card">
               <h3>Dados básicos</h3>
               <p><strong>Raça:</strong> {{ selectedPet.raca }}</p>
-              <p><strong>Idade:</strong> {{ calcularIdade(selectedPet.idade) }}</p>
+              <p>
+  <strong>Idade:</strong>
+  {{ selectedPet.idade == null
+    ? 'Não informada'
+    : calcularIdade(selectedPet.idade) }}
+</p>
               <p><strong>Porte:</strong> {{ capitalize(selectedPet.porte) }}</p>
               <p><strong>Perfil:</strong> {{ capitalize(selectedPet.energia) }}</p>
             </div>
 
             <div class="info-card">
-              <h3>Benefícios terapêuticos</h3>
-              <p>{{ selectedPet.beneficioEmocional || 'Companheiro terapêutico de confiança e amor incondicional' }}</p>
-              <div class="compat-score">
-                <h4>Encaixe de Perfil</h4>
-                <div *ngFor="let score of getTopScores(selectedPet)" class="score-item">
-                  <span>{{ score.label }}:</span>
-                  <div class="score-bar">
-                    <div class="score-fill" [style.width.%]="score.value"></div>
-                  </div>
-                  <span>{{ score.value }}%</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="info-card">
               <h3>Personalidade</h3>
-              <p>{{ selectedPet.personalidade }}</p>
+              <p>{{ selectedPet.personalidade || selectedPet.descricao || 'Não informada' }}</p>
             </div>
 
             <div class="info-card">
@@ -342,8 +408,19 @@
       </div>
 
       <div class="pet-modal-actions">
-        <button class="button-primary" type="button" (click)="adoptPet(selectedPet)">
-          Quero adotar {{ selectedPet.nome }}
+        <button
+          *ngIf="estaDisponivel(selectedPet)"
+          class="button-primary"
+          type="button"
+          (click)="adoptPet(selectedPet)">
+          Quero adotar
+        </button>
+        <button
+          *ngIf="!estaDisponivel(selectedPet)"
+          class="button-primary"
+          type="button"
+          disabled>
+          Adoção indisponível
         </button>
         <button class="btn-outline" type="button" (click)="closePetModal()">
           Fechar
@@ -352,3 +429,5 @@
     </div>
   </div>
 </div>
+
+

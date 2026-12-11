@@ -2,7 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { DepoimentoService, Depoimento } from '../../services/depoimento.service';
+import { DepoimentoService } from '../../services/depoimento.service';
 
 @Component({
   selector: 'app-comentar',
@@ -16,6 +16,7 @@ export class ComentarComponent implements OnInit {
   comentarioForm!: FormGroup;
   selectedFile: File | null = null;
   selectedFileName: string | null = null;
+  isSubmitting = false;
 
   constructor(private fb: FormBuilder, private router: Router, private depoimentoService: DepoimentoService) {
     this.comentarioForm = this.createComentarioForm();
@@ -45,21 +46,31 @@ export class ComentarComponent implements OnInit {
   }
 
   onSubmit(): void {
-    if (this.comentarioForm.valid) {
-      const formValue = this.comentarioForm.value;
-      const novoDepoimento = {
-        nome: formValue.nome,
-        depoimento: formValue.depoimento,
-        aprovado: false, // Depoimentos começam como não aprovados
-        fotoUrl: formValue.fotoUrl || ''
-      };
-
-      this.depoimentoService.addDepoimento(novoDepoimento);
-      alert('✅ Depoimento enviado com sucesso!\n\nObrigado por compartilhar sua experiência.');
-      this.router.navigate(['/']);
-    } else {
-      alert('❌ Por favor, preencha todos os campos corretamente.');
+    if (this.isSubmitting) {
+      return;
     }
+
+    if (!this.comentarioForm.valid) {
+      alert('❌ Por favor, preencha todos os campos corretamente.');
+      return;
+    }
+
+    const formValue = this.comentarioForm.value;
+    this.isSubmitting = true;
+
+    this.depoimentoService.criarDepoimento({
+      comentario: formValue.depoimento
+    }).subscribe({
+      next: () => {
+        this.isSubmitting = false;
+        alert('Depoimento enviado com sucesso!\n\nObrigado por compartilhar sua experiência.');
+        this.router.navigate(['/']);
+      },
+      error: () => {
+        this.isSubmitting = false;
+        alert('Não foi possível enviar o depoimento.');
+      }
+    });
   }
 
   voltarAoInicio(): void {

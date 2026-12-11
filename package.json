@@ -1,10 +1,10 @@
 {
   "name": "thunderpets-root",
   "private": true,
-  "workspaces": ["thunderpets-api"],
   "scripts": {
     "start": "ng serve",
     "build": "ng build",
+    "build:render": "node scripts/use-render-api-url.cjs && ng build --configuration=production",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "dev": "node -e \"const {exec}=require('child_process');exec('cd thunderpets-api&&del thunderpets.db 2>nul&&start /B node server.js&&timeout /t 3 >nul&&node update-pets-images.js&&node clean-db.js&&taskkill /IM node.exe /F >nul&&start /B node server.js&&cd ..&&start /B npm start&&echo ThunderPets iniciado! http://localhost:4200/painel-adotante')\"",

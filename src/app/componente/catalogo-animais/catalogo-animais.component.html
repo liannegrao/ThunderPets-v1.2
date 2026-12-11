@@ -1,0 +1,136 @@
+﻿<section
+  class="catalogo-container"
+  [class.catalogo-integrado]="integrado">
+
+  <div class="catalogo-header" *ngIf="!integrado">
+    <h2>Conheça os cães e gatos</h2>
+    <p>Explore diferentes raças e suas características.</p>
+    <small>Catálogo ilustrativo.</small>
+  </div>
+
+  <div class="catalogo-filtros" *ngIf="!integrado">
+
+    <button type="button"
+      [class.ativo]="filtro === 'todos'"
+      (click)="selecionarFiltro('todos')">
+      Todos ({{ animais.length }})
+    </button>
+
+    <button type="button"
+      [class.ativo]="filtro === 'cachorro'"
+      (click)="selecionarFiltro('cachorro')">
+      Cachorros ({{ cachorros.length }})
+    </button>
+
+    <button type="button"
+      [class.ativo]="filtro === 'gato'"
+      (click)="selecionarFiltro('gato')">
+      Gatos ({{ gatos.length }})
+    </button>
+
+  </div>
+
+  <p class="catalogo-mensagem" *ngIf="carregando">
+    Carregando animais...
+  </p>
+
+  <div class="catalogo-erro" *ngIf="erro">
+    <p>{{ erro }}</p>
+    <button type="button" (click)="carregarAnimais()">
+      Tentar novamente
+    </button>
+  </div>
+
+  <div class="catalogo-grid" *ngIf="!carregando && !erro">
+
+    <article class="animal-card"
+      *ngFor="let animal of animaisFiltrados">
+
+      <div class="animal-imagem">
+
+        <img
+          [src]="animal.imagem || '/img/THUNDERPETS (4) (1).png'"
+          [alt]="'Foto de ' + animal.raca"
+          loading="lazy"
+          (error)="corrigirImagem($event)">
+
+        <span class="animal-tipo">
+          {{ animal.tipo }}
+        </span>
+
+        <span class="animal-status badge-indisponivel">
+          Indisponível
+        </span>
+
+      </div>
+
+      <div class="animal-conteudo">
+
+        <h3>{{ animal.raca || 'Raça não informada' }}</h3>
+
+        <p>
+          <strong>Origem:</strong>
+          {{ animal.origem || 'Não informada' }}
+        </p>
+
+        <p>
+          <strong>Temperamento:</strong>
+          {{ temperamento(animal) }}
+        </p>
+
+        <p *ngIf="energiaEstimada(animal)">
+          <strong>Energia estimada:</strong>
+          {{ energiaEstimada(animal) }}
+        </p>
+
+        <p>
+          <strong>Expectativa de vida:</strong>
+          {{ animal.expectativaVida || 'Não informada' }}
+        </p>
+
+        <p>
+          <strong>Peso:</strong>
+          {{ animal.peso || 'Não informado' }}
+        </p>
+
+        <div class="animal-acoes">
+          <button type="button" class="btn-detalhes" (click)="abrirDetalhes(animal)">
+            Ver detalhes
+          </button>
+          <button type="button" class="btn-adotar" disabled>
+            Adoção indisponível
+          </button>
+        </div>
+
+      </div>
+
+    </article>
+
+  </div>
+
+  <div
+    class="catalogo-modal"
+    *ngIf="animalSelecionado"
+    (click)="fecharDetalhes()">
+    <div class="catalogo-modal-card" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <h3>{{ animalSelecionado.raca || 'Raça não informada' }}</h3>
+      <p><strong>Espécie:</strong> {{ animalSelecionado.tipo }}</p>
+      <p><strong>Origem:</strong> {{ animalSelecionado.origem || 'Não informada' }}</p>
+      <p><strong>Temperamento:</strong> {{ temperamento(animalSelecionado) }}</p>
+      <p><strong>Expectativa de vida:</strong> {{ animalSelecionado.expectativaVida || 'Não informada' }}</p>
+      <p><strong>Peso:</strong> {{ animalSelecionado.peso || 'Não informado' }}</p>
+      <p class="fonte-discreta">Fonte: {{ fonte(animalSelecionado) }}</p>
+      <div class="animal-acoes">
+        <button type="button" class="btn-adotar" disabled>Adoção indisponível</button>
+        <p class="fonte-discreta">Sem cadastro no MySQL. Não gera solicitação de adoção.</p>
+        <button type="button" class="btn-detalhes" (click)="fecharDetalhes()">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <p class="catalogo-mensagem"
+    *ngIf="!carregando && !erro && animaisFiltrados.length === 0">
+    Nenhum animal corresponde a todos os filtros selecionados ao mesmo tempo. Raças sem peso ou energia confirmados não aparecem como correspondência.
+  </p>
+
+</section>
