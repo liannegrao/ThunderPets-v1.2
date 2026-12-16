@@ -27,11 +27,20 @@ const arquivo = path.join(
 );
 
 const texto = fs.readFileSync(arquivo, 'utf8');
+const atual = texto.match(/apiUrl:\s*'([^']*)'/);
 
-if (!texto.includes('__THUNDERPETS_API_URL__')) {
-  console.error('Token __THUNDERPETS_API_URL__ não encontrado em environment.production.ts.');
+if (!atual) {
+  console.error('apiUrl não encontrado em environment.production.ts.');
   process.exit(1);
 }
 
-fs.writeFileSync(arquivo, texto.replaceAll('__THUNDERPETS_API_URL__', url));
+if (atual[1] === url) {
+  console.log('URL de produção já aplicada em environment.production.ts.');
+  process.exit(0);
+}
+
+fs.writeFileSync(
+  arquivo,
+  texto.replace(atual[0], `apiUrl: '${url}'`)
+);
 console.log('URL de produção aplicada em environment.production.ts.');

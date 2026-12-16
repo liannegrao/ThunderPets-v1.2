@@ -1,9 +1,11 @@
-// A URL de produção entra neste arquivo no momento do build.
-// Substitua o token abaixo pela origem da API, sem barra no final,
-// e então rode: npx ng build
-// Exemplo de formato: https://api.seudominio/api
+// Origem local da PetsAPI, perfil https de launchSettings.json,
+// sem barra no final. O ng serve de desenvolvimento usa o mesmo
+// endereço em environment.ts.
+// No Render, scripts/use-render-api-url.cjs troca este valor pela
+// variável THUNDERPETS_API_URL antes do build.
+// Exemplo de formato publicado: https://api.seudominio/api
 // Não coloque senhas, chaves ou tokens neste arquivo.
 export const environment = {
   production: true,
-  apiUrl: '__THUNDERPETS_API_URL__'
+  apiUrl: 'https://localhost:7032/api'
 };
