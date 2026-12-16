@@ -7,5 +7,5 @@
 // Não coloque senhas, chaves ou tokens neste arquivo.
 export const environment = {
   production: true,
-  apiUrl: 'https://localhost:7032/api'
+  apiUrl: 'https://petsapi-wt0w.onrender.com/api'
 };
