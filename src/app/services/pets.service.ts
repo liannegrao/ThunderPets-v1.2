@@ -98,6 +98,10 @@ interface PetApi extends Omit<
 
   foto_url?: string | null;
 
+  fotoUrl?: string | null;
+
+  FotoUrl?: string | null;
+
   energia: string;
 }
 
@@ -222,11 +226,16 @@ export class PetsService {
 
       foto:
         dados.foto_url ||
+        dados.fotoUrl ||
+        dados.FotoUrl ||
         dados.foto ||
         '',
 
       foto_url:
-        dados.foto_url || undefined
+        dados.foto_url ||
+        dados.fotoUrl ||
+        dados.FotoUrl ||
+        undefined
 
     };
 

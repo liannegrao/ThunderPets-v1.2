@@ -146,6 +146,64 @@ main > section:last-of-type {
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
 }
 
+.pets-carousel {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.pets-carousel-viewport {
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+}
+
+.pets-carousel-track {
+  display: flex;
+  transition: transform 0.3s ease;
+}
+
+.pets-carousel-slide {
+  flex: 0 0 calc(100% / var(--showcase-visible, 3));
+  padding: 0 0.6rem;
+  box-sizing: border-box;
+}
+
+.pets-carousel-arrow {
+  flex: 0 0 2.5rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: none;
+  border-radius: 999px;
+  background: var(--color-secondary);
+  color: #fff;
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pets-carousel-arrow:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.pets-see-all {
+  text-align: center;
+  margin-top: 1.5rem;
+}
+
+.pets-empty {
+  text-align: center;
+}
+
+.pet-card .pet-meta {
+  margin-bottom: 0.5rem;
+}
+
+.pet-card .pet-actions {
+  margin-top: 1rem;
+}
+
 .pet-card {
   background: white;
   border-radius: 16px;
@@ -374,6 +432,16 @@ main > section:last-of-type {
   /* Pet grids mobile */
   .pet-grid {
     gap: 1.5rem;
+  }
+
+  .pets-carousel {
+    gap: 0.4rem;
+  }
+
+  .pets-carousel-arrow {
+    width: 2.15rem;
+    height: 2.15rem;
+    flex-basis: 2.15rem;
   }
 
   .pet-card h3 {
@@ -1097,6 +1165,8 @@ main > section:last-of-type {
 :host-context(body.home-scroll) .match-section label,
 :host-context(body.home-scroll) .pet-card h3,
 :host-context(body.home-scroll) .pet-card p,
+:host-context(body.home-scroll) .pet-card .pet-species,
+:host-context(body.home-scroll) .pets-empty,
 :host-context(body.home-scroll) .pet-match-content h3,
 :host-context(body.home-scroll) .pet-match-content p,
 :host-context(body.home-scroll) .pet-species,

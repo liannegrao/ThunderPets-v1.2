@@ -205,36 +205,80 @@
       <h2>Disponíveis para Adoção</h2>
       <p>Cada animal aqui pode se tornar seu parceiro terapêutico permanente. A adoção é um compromisso sério que gera benefícios emocionais duradouros para ambos.</p>
     </div>
-    <div class="pet-grid">
-      <div *ngFor="let pet of showcasedPets" class="pet-card">
-        <div class="pet-card-image">
-          <img [ngSrc]="getLocalImage(pet)" [alt]="'Foto de ' + pet.nome" width="300" height="200">
-          <div
-            class="pet-status-badge"
-            [ngClass]="estaDisponivel(pet) ? 'badge-disponivel' : 'badge-indisponivel'">
-            {{ estaDisponivel(pet) ? 'Disponível' : 'Indisponível' }}
+    <div class="pets-carousel" *ngIf="showcasedPets.length > 0">
+      <button
+        type="button"
+        class="pets-carousel-arrow"
+        (click)="prevShowcase()"
+        [disabled]="!canShowcasePrev"
+        aria-label="Animais anteriores">
+        ‹
+      </button>
+      <div class="pets-carousel-viewport">
+        <div
+          class="pets-carousel-track"
+          [style.transform]="showcaseTransform"
+          [style.--showcase-visible]="visibleShowcaseCards">
+          <div class="pets-carousel-slide" *ngFor="let pet of showcasedPets">
+            <article class="pet-card">
+              <div class="pet-card-image">
+                <img [src]="getPetImage(pet)" [alt]="'Foto de ' + pet.nome" width="300" height="200">
+                <div
+                  class="pet-status-badge"
+                  [ngClass]="estaDisponivel(pet) ? 'badge-disponivel' : 'badge-indisponivel'">
+                  {{ estaDisponivel(pet) ? 'Disponível' : 'Indisponível' }}
+                </div>
+              </div>
+              <div class="pet-card-content">
+                <h3>{{ pet.nome }}</h3>
+                <p class="pet-species">{{ pet.especie | titlecase }} • {{ pet.raca }}</p>
+                <p class="pet-meta">
+                  <span *ngIf="idadeInformada(pet)">{{ calcularIdade(pet.idade!) }}</span>
+                  <span *ngIf="idadeInformada(pet) && textoInformado(pet.porte)"> • </span>
+                  <span *ngIf="textoInformado(pet.porte)">{{ capitalize(pet.porte) }}</span>
+                </p>
+                <p *ngIf="textoInformado(pet.personalidade)">{{ pet.personalidade }}</p>
+                <div class="pet-actions">
+                  <button
+                    class="btn-outline"
+                    type="button"
+                    (click)="openPetDetails(pet)">
+                    Ver detalhes
+                  </button>
+                  <button
+                    *ngIf="estaDisponivel(pet)"
+                    class="btn-primary"
+                    type="button"
+                    (click)="adoptPet(pet)">
+                    Quero adotar
+                  </button>
+                  <button
+                    *ngIf="!estaDisponivel(pet)"
+                    class="btn-primary"
+                    type="button"
+                    disabled>
+                    Adoção indisponível
+                  </button>
+                </div>
+              </div>
+            </article>
           </div>
         </div>
-        <div class="pet-card-content">
-          <h3>{{ pet.nome }}</h3>
-          <p><strong>Benefício:</strong> {{ pet.beneficioEmocional || 'Companheiro terapêutico' }}<br><strong>Perfil:</strong> {{ pet.porte }} • {{ pet.idade }} meses</p>
-          <p>{{ pet.personalidade }}</p>
-          <button
-            *ngIf="estaDisponivel(pet)"
-            class="button button-primary"
-            type="button"
-            (click)="adoptPet(pet)">
-            Quero adotar
-          </button>
-          <button
-            *ngIf="!estaDisponivel(pet)"
-            class="button button-primary"
-            type="button"
-            disabled>
-            Adoção indisponível
-          </button>
-        </div>
       </div>
+      <button
+        type="button"
+        class="pets-carousel-arrow"
+        (click)="nextShowcase()"
+        [disabled]="!canShowcaseNext"
+        aria-label="Próximos animais">
+        ›
+      </button>
+    </div>
+    <p *ngIf="showcasedPets.length === 0" class="pets-empty">
+      Nenhum animal disponível no momento.
+    </p>
+    <div class="pets-see-all">
+      <a routerLink="/adotar" class="button button-primary">Ver todos os animais</a>
     </div>
   </section>
 
@@ -359,7 +403,7 @@
       <div class="pet-modal-main">
         <div class="pet-modal-image">
           <img
-            [ngSrc]="selectedPet.foto_url || '/img/THUNDERPETS (4) (1).png'"
+            [src]="getPetImage(selectedPet)"
             [alt]="'Foto de ' + selectedPet.nome"
             width="300"
             height="300"

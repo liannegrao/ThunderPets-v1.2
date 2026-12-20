@@ -1,5 +1,5 @@
 ﻿import { AfterViewInit, Component, HostListener, OnDestroy, OnInit } from '@angular/core';
-import { CommonModule, NgOptimizedImage } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { Subject, catchError, of, switchMap, takeUntil } from 'rxjs';
@@ -39,7 +39,7 @@ interface UnifiedDepoimento {
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterModule, NgOptimizedImage],
+  imports: [CommonModule, ReactiveFormsModule, RouterModule],
   templateUrl: './home.component.html',
   styleUrl: './home.component.css'
 })
@@ -101,6 +101,8 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   // Matched pets will be loaded from service
 
   showcasedPets: Pet[] = [];
+  showcaseIndex = 0;
+  visibleShowcaseCards = 3;
   depoimentos: UnifiedDepoimento[] = [];
 
   testimonials: Testimonial[] = [
@@ -147,20 +149,14 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     this.petsService.loadAllPets();
     this.depoimentoService.loadDepoimentos();
 
-    // Load showcased pets (hardcoded selection for main page)
-    this.showcasedPets = []; // Temporariamente vazio até ter dados da API
+    this.updateVisibleShowcaseCards();
 
-    // Carregar dados iniciais diretamente do petsService
     this.petsService.pets$
       .pipe(takeUntil(this.destroy$))
       .subscribe(pets => {
-      if (pets.length > 0) {
-        const pet1 = pets.find(p => p.id === 1);
-        const pet2 = pets.find(p => p.id === 2);
-        const pet3 = pets.find(p => p.id === 4);
-        this.showcasedPets = [pet1, pet2, pet3].filter(pet => pet !== undefined) as Pet[];
-      }
-    });
+        this.showcasedPets = pets.filter(pet => this.estaDisponivel(pet));
+        this.clampShowcaseIndex();
+      });
 
     this.motionMedia = window.matchMedia('(prefers-reduced-motion: reduce)');
     if (this.motionMedia.matches) {
@@ -230,6 +226,61 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
 
   nextSlide() {
     this.currentSlideIndex = (this.currentSlideIndex + 1) % this.carouselSlides.length;
+  }
+
+  @HostListener('window:resize')
+  onWindowResize(): void {
+    this.updateVisibleShowcaseCards();
+  }
+
+  get showcaseTransform(): string {
+    return `translateX(-${this.showcaseIndex * (100 / this.visibleShowcaseCards)}%)`;
+  }
+
+  get canShowcasePrev(): boolean {
+    return this.showcaseIndex > 0;
+  }
+
+  get canShowcaseNext(): boolean {
+    return this.showcaseIndex < this.maxShowcaseIndex;
+  }
+
+  prevShowcase(): void {
+    if (this.canShowcasePrev) {
+      this.showcaseIndex -= 1;
+    }
+  }
+
+  nextShowcase(): void {
+    if (this.canShowcaseNext) {
+      this.showcaseIndex += 1;
+    }
+  }
+
+  getPetImage(pet: Pet): string {
+    return pet.foto_url || pet.foto || '/img/THUNDERPETS (4) (1).png';
+  }
+
+  idadeInformada(pet: Pet): boolean {
+    return pet.idade != null && Number(pet.idade) > 0;
+  }
+
+  textoInformado(value: string | null | undefined): boolean {
+    return !!value && value.trim().length > 0 && value.trim().toLowerCase() !== 'nao-informado';
+  }
+
+  private get maxShowcaseIndex(): number {
+    return Math.max(0, this.showcasedPets.length - this.visibleShowcaseCards);
+  }
+
+  private updateVisibleShowcaseCards(): void {
+    const width = window.innerWidth;
+    this.visibleShowcaseCards = width < 640 ? 1 : width < 960 ? 2 : 3;
+    this.clampShowcaseIndex();
+  }
+
+  private clampShowcaseIndex(): void {
+    this.showcaseIndex = Math.min(this.showcaseIndex, this.maxShowcaseIndex);
   }
 
   openLoginModal() {
@@ -507,19 +558,6 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   isUserLoggedIn(): boolean {
     const userRole = this.getUserRole();
     return userRole !== null && userRole !== undefined;
-  }
-
-  // Método para obter imagem local dos pets em destaque
-  getLocalImage(pet: Pet): string {
-    const imageMap: { [key: string]: string } = {
-      'Caramelo': '/img/cachorro-caramelo-Petlove.jpg',
-      'Thor': '/img/raca-de-cachorro-preto.jpg',
-      'Luna': '/img/pexels-photo-2247894.jpeg',
-      'Buddy': '/img/cachorro-_1750287085273-750x375.webp',
-      'Sonecas': '/img/patas.png'
-    };
-
-    return imageMap[pet.nome] || pet.foto_url || '/img/pexels-photo-2247894.jpeg';
   }
 
   // Método para obter badge de terapia baseado na compatibilidade
