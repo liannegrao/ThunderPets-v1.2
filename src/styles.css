@@ -754,7 +754,6 @@ body.home-scroll app-header .nav-toggle .hamburger::after {
 
 body.home-scroll .mission,
 body.home-scroll .match-box,
-body.home-scroll .pet-card,
 body.home-scroll .pet-match-card,
 body.home-scroll .testimonials,
 body.home-scroll .testimonial-card {
@@ -775,7 +774,6 @@ body.home-scroll .section p,
 body.home-scroll .section-header p,
 body.home-scroll .vision-values-item p,
 body.home-scroll .value-item small,
-body.home-scroll .pet-card p,
 body.home-scroll .match-form label,
 body.home-scroll .testimonial-card p,
 body.home-scroll .author-info {
@@ -785,7 +783,6 @@ body.home-scroll .author-info {
 body.home-scroll .section-header h2,
 body.home-scroll .vision-values-item h3,
 body.home-scroll .value-item strong,
-body.home-scroll .pet-card h3,
 body.home-scroll .match-box h2,
 body.home-scroll .author-name {
     color: color-mix(in srgb, #ffffff calc(var(--scroll-dark) * 100%), #2563eb);
@@ -798,4 +795,47 @@ body.home-scroll .empty-match {
 
 body.home-scroll .empty-match p {
     color: color-mix(in srgb, #f9fafb calc(var(--scroll-dark) * 100%), #111827);
+}
+
+/* Homepage adoption cards stay pastel on the dark scroll theme */
+#adote .pet-card,
+body.home-scroll #adote .pet-card,
+body.home-scroll .section#adote .pet-card {
+    background: #F9E3CF;
+    color: #343434;
+    border: 1px solid rgba(180, 120, 70, 0.28);
+    box-shadow: 0 4px 14px rgba(52, 52, 52, 0.10);
+}
+
+#adote .pet-card h3,
+#adote .pet-card p,
+#adote .pet-card .pet-species,
+#adote .pet-card .pet-meta,
+#adote .pet-card small,
+#adote .pet-card strong,
+body.home-scroll #adote .pet-card h3,
+body.home-scroll #adote .pet-card p,
+body.home-scroll #adote .pet-card .pet-species,
+body.home-scroll #adote .pet-card .pet-meta,
+body.home-scroll .section #adote .pet-card h3,
+body.home-scroll .section #adote .pet-card p {
+    color: #343434;
+}
+
+#adote .pet-card .btn-primary,
+#adote .pet-card .btn-outline,
+body.home-scroll #adote .pet-card .btn-primary,
+body.home-scroll #adote .pet-card .btn-outline {
+    background: #f97316;
+    color: #ffffff;
+    border: 1px solid #f97316;
+}
+
+#adote .pet-card .btn-primary:hover:not(:disabled),
+#adote .pet-card .btn-outline:hover:not(:disabled),
+body.home-scroll #adote .pet-card .btn-primary:hover:not(:disabled),
+body.home-scroll #adote .pet-card .btn-outline:hover:not(:disabled) {
+    background: #ea580c;
+    color: #ffffff;
+    border-color: #ea580c;
 }

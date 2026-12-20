@@ -205,16 +205,18 @@ main > section:last-of-type {
 }
 
 .pet-card {
-  background: white;
+  background: #F9E3CF;
+  color: #343434;
+  border: 1px solid rgba(180, 120, 70, 0.28);
   border-radius: 16px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  box-shadow: 0 4px 14px rgba(52, 52, 52, 0.10);
   overflow: hidden;
   transition: transform 0.3s ease, box-shadow 0.3s ease;
 }
 
 .pet-card:hover {
   transform: translateY(-5px);
-  box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+  box-shadow: 0 8px 18px rgba(52, 52, 52, 0.14);
 }
 
 .pet-card-image {
@@ -235,7 +237,13 @@ main > section:last-of-type {
 .pet-card h3 {
   font-size: 1.25rem;
   margin: 1rem 0 0.5rem 0;
-  color: var(--color-primary);
+  color: #343434;
+}
+
+.pet-card p,
+.pet-card .pet-species,
+.pet-card .pet-meta {
+  color: #343434;
 }
 
 .mission-item p {
@@ -1163,9 +1171,6 @@ main > section:last-of-type {
 :host-context(body.home-scroll) .section label,
 :host-context(body.home-scroll) .match-section h2,
 :host-context(body.home-scroll) .match-section label,
-:host-context(body.home-scroll) .pet-card h3,
-:host-context(body.home-scroll) .pet-card p,
-:host-context(body.home-scroll) .pet-card .pet-species,
 :host-context(body.home-scroll) .pets-empty,
 :host-context(body.home-scroll) .pet-match-content h3,
 :host-context(body.home-scroll) .pet-match-content p,
@@ -1207,4 +1212,46 @@ main > section:last-of-type {
 :host-context(body.home-scroll) .empty-match p,
 :host-context(body.home-scroll) .matching-note {
   color: color-mix(in srgb, #f9fafb calc(var(--scroll-dark) * 100%), #111827);
+}
+
+/* Pastel adoption cards override the dark homepage scroll theme */
+#adote .pet-card,
+:host-context(body.home-scroll) #adote .pet-card {
+  background: #F9E3CF;
+  color: #343434;
+  border: 1px solid rgba(180, 120, 70, 0.28);
+  box-shadow: 0 4px 14px rgba(52, 52, 52, 0.10);
+}
+
+#adote .pet-card h3,
+#adote .pet-card p,
+#adote .pet-card .pet-species,
+#adote .pet-card .pet-meta,
+#adote .pet-card small,
+#adote .pet-card strong,
+:host-context(body.home-scroll) #adote .pet-card h3,
+:host-context(body.home-scroll) #adote .pet-card p,
+:host-context(body.home-scroll) #adote .pet-card .pet-species,
+:host-context(body.home-scroll) #adote .pet-card .pet-meta,
+:host-context(body.home-scroll) #adote.section .pet-card h3,
+:host-context(body.home-scroll) #adote.section .pet-card p {
+  color: #343434;
+}
+
+#adote .pet-card .btn-primary,
+#adote .pet-card .btn-outline,
+:host-context(body.home-scroll) #adote .pet-card .btn-primary,
+:host-context(body.home-scroll) #adote .pet-card .btn-outline {
+  background: #f97316;
+  color: #ffffff;
+  border: 1px solid #f97316;
+}
+
+#adote .pet-card .btn-primary:hover:not(:disabled),
+#adote .pet-card .btn-outline:hover:not(:disabled),
+:host-context(body.home-scroll) #adote .pet-card .btn-primary:hover:not(:disabled),
+:host-context(body.home-scroll) #adote .pet-card .btn-outline:hover:not(:disabled) {
+  background: #ea580c;
+  color: #ffffff;
+  border-color: #ea580c;
 }
