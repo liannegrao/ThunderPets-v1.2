@@ -68,4 +68,72 @@ export class AnimaisApiService {
       gatos: this.getGatos(quantidade)
     });
   }
+
+  // =====================================
+  // LISTAR NOMES DE RAÇAS
+  // =====================================
+
+  getRacas(especie: string): Observable<string[]> {
+
+    return this.http.get<string[]>(
+      `${this.apiUrl}/racas`,
+      { params: { especie } }
+    );
+  }
+
+  racasDeContingencia(especie: string): string[] {
+
+    const gato =
+      String(especie || '').toLowerCase() === 'gato';
+
+    const origem = gato
+      ? this.contingenciaGatos
+      : this.contingenciaCachorros;
+
+    return [...origem].sort((a, b) =>
+      a.localeCompare(b, 'pt-BR', { sensitivity: 'base' })
+    );
+  }
+
+  private readonly contingenciaCachorros = [
+    'Australian Shepherd',
+    'Beagle',
+    'Border Collie',
+    'Boxer',
+    'Bulldog',
+    'Chihuahua',
+    'Cocker Spaniel',
+    'Dachshund',
+    'Doberman Pinscher',
+    'French Bulldog',
+    'German Shepherd',
+    'Golden Retriever',
+    'Labrador Retriever',
+    'Maltese',
+    'Poodle',
+    'Pug',
+    'Rottweiler',
+    'Shih Tzu',
+    'Siberian Husky',
+    'Yorkshire Terrier'
+  ];
+
+  private readonly contingenciaGatos = [
+    'Abyssinian',
+    'American Shorthair',
+    'Bengal',
+    'Birman',
+    'British Shorthair',
+    'Exotic Shorthair',
+    'Maine Coon',
+    'Norwegian Forest Cat',
+    'Oriental Shorthair',
+    'Persian',
+    'Ragdoll',
+    'Russian Blue',
+    'Savannah',
+    'Scottish Fold',
+    'Siamese',
+    'Sphynx'
+  ];
 }

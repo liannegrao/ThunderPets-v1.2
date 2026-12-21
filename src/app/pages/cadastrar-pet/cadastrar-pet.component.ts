@@ -1,5 +1,5 @@
 
-import { Component, OnInit } from '@angular/core';
+import { Component, HostListener, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
 import {
@@ -18,6 +18,8 @@ import { firstValueFrom } from 'rxjs';
 import { PetsService, Pet } from '../../services/pets.service';
 
 import { AuthService } from '../../services/auth.service';
+
+import { AnimaisApiService } from '../../services/animais-api.service';
 
 // =====================================
 // INTERFACE DO FORMULÁRIO
@@ -92,6 +94,44 @@ export class CadastrarPetComponent implements OnInit {
 
   private leituraFotoId = 0;
 
+  readonly racaSrd = 'Sem raça definida (SRD)';
+
+  readonly racaOutra = 'Outra raça';
+
+  racaBusca = '';
+
+  racaOutraNome = '';
+
+  outraRacaAtiva = false;
+
+  listaRacasAberta = false;
+
+  racasCarregando = false;
+
+  racasFallback = false;
+
+  opcoesRaca: string[] = [];
+
+  racasVisiveis: string[] = [];
+
+  indiceRacaAtivo = 0;
+
+  racaConfirmada = '';
+
+  private racaOriginalEdicao = '';
+
+  private pedidoRacas = 0;
+
+  private aplicandoPet = false;
+
+  private cacheRacas: {
+    cachorro: string[] | null;
+    gato: string[] | null;
+  } = {
+    cachorro: null,
+    gato: null
+  };
+
   // =====================================
   // OPÇÕES DO FORMULÁRIO
   // =====================================
@@ -152,7 +192,8 @@ export class CadastrarPetComponent implements OnInit {
     private router: Router,
     private route: ActivatedRoute,
     private petService: PetsService,
-    private authService: AuthService
+    private authService: AuthService,
+    private animaisApi: AnimaisApiService
   ) {
 
     this.petForm = this.createPetForm();
@@ -220,6 +261,33 @@ export class CadastrarPetComponent implements OnInit {
       }
 
       void this.loadPetForEditing();
+
+    }
+
+    this.petForm.get('especie')?.valueChanges.subscribe(
+      especie => {
+
+        if (this.aplicandoPet) {
+          return;
+        }
+
+        this.limparRaca();
+
+        void this.carregarRacas(
+          String(especie || 'cachorro')
+        );
+
+      }
+    );
+
+    if (!this.isEditMode) {
+
+      void this.carregarRacas(
+        String(
+          this.petForm.get('especie')?.value ||
+          'cachorro'
+        )
+      );
 
     }
 
@@ -810,13 +878,30 @@ export class CadastrarPetComponent implements OnInit {
 
       // Campos correspondentes ao DTO do C#.
 
+      const racaResolvida = this.resolverRaca();
+
+      if (!racaResolvida) {
+
+        throw new Error(
+          this.outraRacaAtiva
+            ? 'Informe o nome da raça.'
+            : 'Selecione a raça.'
+        );
+
+      }
+
+      const racaSalvar =
+        this.preservarRacaOriginal(racaResolvida);
+
+      this.petForm.get('raca')?.setValue(racaSalvar);
+
       const payload = {
 
         nome: dados.nome.trim(),
 
         especie: dados.especie,
 
-        raca: dados.raca.trim(),
+        raca: racaSalvar,
 
         idade: this.idadeEmMeses(),
 
@@ -986,6 +1071,11 @@ export class CadastrarPetComponent implements OnInit {
 
       this.pet = pet;
 
+      this.aplicandoPet = true;
+
+      this.racaOriginalEdicao =
+        String(pet.raca || '').trim();
+
       // Converter energia do Angular para o formulário.
 
       let energia: 'baixo' | 'medio' | 'alto' = 'medio';
@@ -1082,7 +1172,17 @@ export class CadastrarPetComponent implements OnInit {
 
       });
 
+      await this.carregarRacas(
+        String(pet.especie || 'cachorro')
+      );
+
+      this.aplicarRacaSalva(pet.raca);
+
+      this.aplicandoPet = false;
+
     } catch (error) {
+
+      this.aplicandoPet = false;
 
       console.error(
         'Erro ao carregar animal:',
@@ -1194,6 +1294,606 @@ export class CadastrarPetComponent implements OnInit {
   // =====================================
   // FUNÇÕES UTILIZADAS PELO HTML
   // =====================================
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+
+    const alvo = event.target as HTMLElement | null;
+
+    if (!alvo?.closest('.combo-raca')) {
+      this.fecharListaRacas();
+    }
+
+  }
+
+  abrirListaRacas(): void {
+
+    this.listaRacasAberta = true;
+
+    this.atualizarRacasVisiveis(
+      this.filtroAoAbrir()
+    );
+
+  }
+
+  onRacaBusca(event: Event): void {
+
+    const valor =
+      (event.target as HTMLInputElement).value;
+
+    this.racaBusca = valor;
+
+    this.petForm.get('raca')?.markAsTouched();
+
+    this.listaRacasAberta = true;
+
+    this.atualizarRacasVisiveis(valor.trim());
+
+  }
+
+  onRacaTecla(event: KeyboardEvent): void {
+
+    if (event.key === 'ArrowDown') {
+
+      event.preventDefault();
+
+      if (!this.listaRacasAberta) {
+        this.abrirListaRacas();
+      } else {
+        this.moverRaca(1);
+      }
+
+      return;
+
+    }
+
+    if (event.key === 'ArrowUp') {
+
+      event.preventDefault();
+
+      if (!this.listaRacasAberta) {
+        this.abrirListaRacas();
+      } else {
+        this.moverRaca(-1);
+      }
+
+      return;
+
+    }
+
+    if (
+      event.key === 'Enter' &&
+      this.listaRacasAberta
+    ) {
+
+      event.preventDefault();
+
+      const nome =
+        this.racasVisiveis[this.indiceRacaAtivo];
+
+      if (nome) {
+        this.confirmarRaca(nome, true);
+      }
+
+      return;
+
+    }
+
+    if (event.key === 'Escape') {
+
+      event.preventDefault();
+
+      this.racaBusca = this.racaConfirmada;
+
+      this.fecharListaRacas();
+
+    }
+
+  }
+
+  onRacaBlur(): void {
+
+    window.setTimeout(() => {
+
+      const exato = this.buscarRacaExata(this.racaBusca);
+
+      this.fecharListaRacas();
+
+      if (exato) {
+        this.confirmarRaca(exato, false);
+        return;
+      }
+
+      this.racaBusca = this.racaConfirmada;
+
+    }, 0);
+
+  }
+
+  onOutraRaca(event: Event): void {
+
+    this.racaOutraNome =
+      (event.target as HTMLInputElement).value;
+
+    if (this.racaConfirmada === this.racaOutra) {
+
+      this.petForm.get('raca')?.setValue(
+        this.racaOutraNome.trim()
+      );
+
+      this.petForm.get('raca')?.markAsTouched();
+
+    }
+
+  }
+
+  confirmarRaca(
+    nome: string,
+    focarOutra = false
+  ): void {
+
+    if (!nome) {
+
+      this.limparRaca();
+
+      return;
+
+    }
+
+    if (nome === this.racaOutra) {
+
+      this.racaConfirmada = this.racaOutra;
+
+      this.racaBusca = this.racaOutra;
+
+      this.outraRacaAtiva = true;
+
+      this.petForm.get('raca')?.setValue(
+        this.racaOutraNome.trim()
+      );
+
+      this.fecharListaRacas();
+
+      if (focarOutra) {
+
+        window.setTimeout(() => {
+          document.getElementById('racaOutra')?.focus();
+        }, 0);
+
+      }
+
+      return;
+
+    }
+
+    this.racaConfirmada = nome;
+
+    this.racaBusca = nome;
+
+    this.outraRacaAtiva = false;
+
+    this.racaOutraNome = '';
+
+    this.petForm.get('raca')?.setValue(nome);
+
+    this.petForm.get('raca')?.markAsTouched();
+
+    this.fecharListaRacas();
+
+  }
+
+  private async carregarRacas(
+    especie: string
+  ): Promise<void> {
+
+    const pedido = ++this.pedidoRacas;
+
+    const chave =
+      String(especie || '').toLowerCase() === 'gato'
+        ? 'gato'
+        : 'cachorro';
+
+    this.racasCarregando = true;
+
+    try {
+
+      if (!this.cacheRacas[chave]) {
+
+        const resposta = await firstValueFrom(
+          this.animaisApi.getRacas(chave)
+        );
+
+        if (pedido !== this.pedidoRacas) {
+          return;
+        }
+
+        const nomes = this.extrairNomesRacas(resposta);
+
+        if (!nomes.length) {
+          throw new Error('Lista de raças vazia.');
+        }
+
+        this.cacheRacas[chave] =
+          this.montarListaRacas(nomes);
+
+      }
+
+      if (pedido !== this.pedidoRacas) {
+        return;
+      }
+
+      this.definirOpcoesRaca(
+        this.cacheRacas[chave] || [],
+        false
+      );
+
+    } catch {
+
+      if (pedido !== this.pedidoRacas) {
+        return;
+      }
+
+      this.definirOpcoesRaca(
+        this.montarListaRacas(
+          this.animaisApi.racasDeContingencia(chave)
+        ),
+        true
+      );
+
+    } finally {
+
+      if (pedido === this.pedidoRacas) {
+        this.racasCarregando = false;
+      }
+
+    }
+
+  }
+
+  private definirOpcoesRaca(
+    lista: string[],
+    fallback: boolean
+  ): void {
+
+    this.opcoesRaca = lista;
+
+    this.racasFallback = fallback;
+
+    if (this.listaRacasAberta) {
+      this.atualizarRacasVisiveis(this.filtroAoAbrir());
+    }
+
+  }
+
+  private aplicarRacaSalva(
+    raca: string | null | undefined
+  ): void {
+
+    const nome = String(raca || '').trim();
+
+    if (
+      !nome ||
+      this.normalizarRaca(nome) === 'nao informado'
+    ) {
+
+      this.limparRaca();
+
+      return;
+
+    }
+
+    if (this.ehSrd(nome)) {
+
+      this.confirmarRaca(this.racaSrd);
+
+      this.petForm.get('raca')?.setValue(nome);
+
+      return;
+
+    }
+
+    const exato = this.opcoesRaca.find(item =>
+      item !== this.racaOutra &&
+      this.normalizarRaca(item) ===
+        this.normalizarRaca(nome)
+    );
+
+    if (exato) {
+
+      this.confirmarRaca(exato);
+
+      this.petForm.get('raca')?.setValue(nome);
+
+      return;
+
+    }
+
+    this.opcoesRaca = this.montarListaRacas([
+      ...this.opcoesRaca,
+      nome
+    ]);
+
+    this.confirmarRaca(nome);
+
+    this.petForm.get('raca')?.setValue(nome);
+
+  }
+
+  private resolverRaca(): string {
+
+    const digitado = this.racaBusca.trim();
+
+    const exato = this.buscarRacaExata(digitado);
+
+    if (exato && exato !== this.racaOutra) {
+      return exato;
+    }
+
+    const outra =
+      exato === this.racaOutra ||
+      (
+        this.racaConfirmada === this.racaOutra &&
+        this.normalizarRaca(digitado) ===
+          this.normalizarRaca(this.racaOutra)
+      );
+
+    if (!outra) {
+      return '';
+    }
+
+    const nome = this.racaOutraNome.trim();
+
+    if (
+      !nome ||
+      this.normalizarRaca(nome) ===
+        this.normalizarRaca(this.racaOutra)
+    ) {
+      return '';
+    }
+
+    return nome;
+
+  }
+
+  private preservarRacaOriginal(
+    raca: string
+  ): string {
+
+    const original = this.racaOriginalEdicao.trim();
+
+    if (
+      original &&
+      this.racaEquivalente(raca, original)
+    ) {
+      return original;
+    }
+
+    return raca;
+
+  }
+
+  private limparRaca(): void {
+
+    this.racaConfirmada = '';
+
+    this.racaBusca = '';
+
+    this.racaOutraNome = '';
+
+    this.outraRacaAtiva = false;
+
+    this.petForm.get('raca')?.setValue('');
+
+    this.fecharListaRacas();
+
+  }
+
+  private montarListaRacas(nomes: string[]): string[] {
+
+    const vistos = new Set<string>();
+
+    const racas: string[] = [];
+
+    nomes.forEach(nome => {
+
+      const limpo = String(nome || '').trim();
+
+      const chave = this.normalizarRaca(limpo);
+
+      if (
+        !limpo ||
+        chave === this.normalizarRaca(this.racaSrd) ||
+        chave === this.normalizarRaca(this.racaOutra) ||
+        vistos.has(chave)
+      ) {
+        return;
+      }
+
+      vistos.add(chave);
+
+      racas.push(limpo);
+
+    });
+
+    racas.sort((a, b) =>
+      a.localeCompare(b, 'pt-BR', { sensitivity: 'base' })
+    );
+
+    return [this.racaSrd, this.racaOutra, ...racas];
+
+  }
+
+  private extrairNomesRacas(lista: unknown): string[] {
+
+    const origem = Array.isArray(lista)
+      ? lista
+      : Array.isArray((lista as { racas?: unknown })?.racas)
+        ? (lista as { racas: unknown[] }).racas
+        : [];
+
+    return origem.map(item => {
+
+      if (typeof item === 'string') {
+        return item;
+      }
+
+      if (item && typeof item === 'object') {
+
+        const registro = item as {
+          nome?: string;
+          name?: string;
+          raca?: string;
+        };
+
+        return registro.nome ||
+          registro.name ||
+          registro.raca ||
+          '';
+
+      }
+
+      return '';
+
+    });
+
+  }
+
+  private atualizarRacasVisiveis(filtro: string): void {
+
+    const consulta = this.normalizarRaca(filtro);
+
+    const racas = this.opcoesRaca.filter(item =>
+      item !== this.racaSrd &&
+      item !== this.racaOutra
+    );
+
+    const encontradas = consulta
+      ? racas.filter(item =>
+          this.normalizarRaca(item).includes(consulta)
+        )
+      : racas;
+
+    const especiais = [this.racaSrd, this.racaOutra]
+      .filter(item =>
+        this.opcoesRaca.includes(item) &&
+        (
+          !consulta ||
+          this.normalizarRaca(item).includes(consulta)
+        )
+      );
+
+    if (
+      consulta &&
+      !encontradas.length &&
+      this.opcoesRaca.includes(this.racaOutra) &&
+      !especiais.includes(this.racaOutra)
+    ) {
+      especiais.push(this.racaOutra);
+    }
+
+    this.racasVisiveis = [...especiais, ...encontradas];
+
+    const selecionado = this.racasVisiveis.findIndex(item =>
+      this.racaConfirmada &&
+      this.normalizarRaca(item) ===
+        this.normalizarRaca(this.racaConfirmada)
+    );
+
+    this.indiceRacaAtivo =
+      selecionado >= 0 ? selecionado : 0;
+
+  }
+
+  private buscarRacaExata(texto: string): string {
+
+    const chave = this.normalizarRaca(texto);
+
+    if (!chave) {
+      return '';
+    }
+
+    return this.opcoesRaca.find(item =>
+      this.normalizarRaca(item) === chave
+    ) || '';
+
+  }
+
+  private filtroAoAbrir(): string {
+
+    const texto = this.racaBusca.trim();
+
+    if (!texto) {
+      return '';
+    }
+
+    if (
+      this.racaConfirmada &&
+      this.normalizarRaca(texto) ===
+        this.normalizarRaca(this.racaConfirmada)
+    ) {
+      return '';
+    }
+
+    return texto;
+
+  }
+
+  private moverRaca(delta: number): void {
+
+    if (!this.racasVisiveis.length) {
+      return;
+    }
+
+    this.indiceRacaAtivo = Math.max(
+      0,
+      Math.min(
+        this.racasVisiveis.length - 1,
+        this.indiceRacaAtivo + delta
+      )
+    );
+
+  }
+
+  private fecharListaRacas(): void {
+
+    this.listaRacasAberta = false;
+
+  }
+
+  private ehSrd(nome: string): boolean {
+
+    const chave = this.normalizarRaca(nome);
+
+    return chave === this.normalizarRaca(this.racaSrd) ||
+      chave === 'srd' ||
+      chave === 'sem raca definida' ||
+      chave === 'sem raca definida (srd)';
+
+  }
+
+  private racaEquivalente(
+    a: string,
+    b: string
+  ): boolean {
+
+    if (this.ehSrd(a) && this.ehSrd(b)) {
+      return true;
+    }
+
+    return this.normalizarRaca(a) ===
+      this.normalizarRaca(b);
+
+  }
+
+  private normalizarRaca(texto: string): string {
+
+    return String(texto || '')
+      .trim()
+      .toLocaleLowerCase('pt-BR')
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '');
+
+  }
 
   getProgressPercentage(): number {
 

@@ -221,6 +221,80 @@
   background: #fef2f2;
 }
 
+.combo-raca {
+  position: relative;
+}
+
+.combo-raca-campo {
+  position: relative;
+}
+
+.combo-raca input {
+  width: 100%;
+  padding-right: 2.5rem;
+}
+
+.combo-raca-seta {
+  position: absolute;
+  top: 50%;
+  right: 1rem;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid #64748b;
+  border-bottom: 2px solid #64748b;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+
+.combo-raca-lista {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 240px;
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  list-style: none;
+  border: 2px solid #e2e8f0;
+  border-radius: 8px;
+  background: white;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+}
+
+.combo-raca-lista [role="option"] {
+  padding: 0.7rem 0.85rem;
+  border-radius: 6px;
+  color: #374151;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.combo-raca-lista [role="option"]:hover,
+.combo-raca-lista [role="option"].ativo {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.combo-raca-vazio {
+  padding: 0.7rem 0.85rem;
+  color: #6b7280;
+  font-weight: 600;
+}
+
+.campo-outra-raca {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.field-hint {
+  color: #6b7280;
+  font-size: 0.85rem;
+}
+
 /* Input Group (idade + unidade) */
 .input-group {
   display: flex;

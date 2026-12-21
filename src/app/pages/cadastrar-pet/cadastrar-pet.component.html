@@ -147,14 +147,80 @@
 
             <!-- RAÇA -->
             <div class="form-group">
-              <label for="raca">Raça *</label>
+              <label for="racaBusca">Raça *</label>
 
-              <input
-                type="text"
-                id="raca"
-                formControlName="raca"
-                placeholder="Ex: Golden Retriever, SRD, Maltês..."
-                [class.error]="petForm.get('raca')?.invalid && petForm.get('raca')?.touched">
+              <div class="combo-raca">
+                <div class="combo-raca-campo">
+                  <input
+                    type="text"
+                    id="racaBusca"
+                    role="combobox"
+                    placeholder="Selecione a raça do animal"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    aria-autocomplete="list"
+                    [attr.aria-expanded]="listaRacasAberta"
+                    aria-controls="racaLista"
+                    aria-required="true"
+                    [value]="racaBusca"
+                    [class.error]="petForm.get('raca')?.invalid && petForm.get('raca')?.touched"
+                    (focus)="abrirListaRacas()"
+                    (input)="onRacaBusca($event)"
+                    (keydown)="onRacaTecla($event)"
+                    (blur)="onRacaBlur()">
+
+                  <span class="combo-raca-seta" aria-hidden="true"></span>
+                </div>
+
+                <ul
+                  id="racaLista"
+                  class="combo-raca-lista"
+                  role="listbox"
+                  *ngIf="listaRacasAberta">
+
+                  <li
+                    class="combo-raca-vazio"
+                    *ngIf="racasCarregando">
+                    Carregando raças...
+                  </li>
+
+                  <li
+                    class="combo-raca-vazio"
+                    *ngIf="!racasCarregando && racasVisiveis.length === 0">
+                    Nenhuma raça encontrada
+                  </li>
+
+                  <li
+                    *ngFor="let nome of racasVisiveis; let i = index"
+                    role="option"
+                    [id]="'racaOpcao-' + i"
+                    [class.ativo]="i === indiceRacaAtivo"
+                    [attr.aria-selected]="i === indiceRacaAtivo"
+                    (mousedown)="$event.preventDefault()"
+                    (click)="confirmarRaca(nome, true)">
+                    {{ nome }}
+                  </li>
+                </ul>
+              </div>
+
+              <input type="hidden" id="raca" formControlName="raca">
+
+              <small class="field-hint" *ngIf="racasFallback">
+                Não foi possível carregar todas as raças. Escolha uma raça comum, SRD ou informe outra.
+              </small>
+
+              <div class="campo-outra-raca" *ngIf="outraRacaAtiva">
+                <label for="racaOutra">Nome da raça</label>
+                <input
+                  type="text"
+                  id="racaOutra"
+                  maxlength="100"
+                  autocomplete="off"
+                  [value]="racaOutraNome"
+                  [class.error]="petForm.get('raca')?.invalid && petForm.get('raca')?.touched"
+                  (input)="onOutraRaca($event)">
+              </div>
 
               <div
                 class="field-error"
