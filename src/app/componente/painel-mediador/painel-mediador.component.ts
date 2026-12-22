@@ -31,6 +31,8 @@ import {
   SolicitacaoAdocao
 } from '../../services/adocao.service';
 
+import { DialogService } from '../../services/dialog.service';
+
 // =====================================
 // INTERFACES
 // =====================================
@@ -105,6 +107,7 @@ export class PainelMediadorComponent
   private depoimentoService = inject(DepoimentoService);
   private adocaoService = inject(AdocaoService);
   private router = inject(Router);
+  private dialog = inject(DialogService);
 
   private destroy$ = new Subject<void>();
   private destruido = false;
@@ -254,7 +257,7 @@ export class PainelMediadorComponent
       erro?.error?.error ||
       fallback;
 
-    alert(this.erroMensagem);
+    this.dialog.erro(this.erroMensagem);
   }
 
   // =====================================
@@ -664,7 +667,7 @@ export class PainelMediadorComponent
     }
 
     if (pet.status !== 'pendente' || pet.adotado) {
-      alert('Somente animais pendentes podem ser avaliados.');
+      this.dialog.aviso('Somente animais pendentes podem ser avaliados.');
       return;
     }
 
@@ -689,7 +692,7 @@ export class PainelMediadorComponent
 
           this.loadPets();
 
-          alert(
+          this.dialog.sucesso(
             status === 'aprovado'
               ? 'Animal aprovado com sucesso!'
               : 'Animal rejeitado.'
@@ -713,8 +716,15 @@ export class PainelMediadorComponent
     this.avaliarPet(pet, 'aprovado');
   }
 
-  rejeitarPet(pet: PetComDoador): void {
-    if (confirm('Deseja rejeitar este animal?')) {
+  async rejeitarPet(pet: PetComDoador): Promise<void> {
+    const confirmado = await this.dialog.confirmar({
+      titulo: 'Rejeitar animal',
+      mensagem: 'Deseja rejeitar este animal?',
+      confirmar: 'Rejeitar',
+      variante: 'rejeicao'
+    });
+
+    if (confirmado) {
       this.avaliarPet(pet, 'rejeitado');
     }
   }
@@ -723,7 +733,7 @@ export class PainelMediadorComponent
   // EXCLUIR ANIMAL
   // =====================================
 
-  excluirPet(pet: PetComDoador): void {
+  async excluirPet(pet: PetComDoador): Promise<void> {
     const usuario = this.currentUser;
 
     if (!usuario || usuario.role !== 'mediador') {
@@ -731,7 +741,7 @@ export class PainelMediadorComponent
     }
 
     if (pet.adotado) {
-      alert('O histórico de animais adotados deve ser preservado.');
+      this.dialog.aviso('O histórico de animais adotados deve ser preservado.');
       return;
     }
 
@@ -739,7 +749,13 @@ export class PainelMediadorComponent
       return;
     }
 
-    if (!confirm(`Deseja excluir ${pet.nome}?`)) {
+    const confirmado = await this.dialog.confirmarIrreversivel({
+      titulo: 'Excluir animal',
+      mensagem: `Deseja excluir ${pet.nome}? Esta ação não poderá ser desfeita.`,
+      confirmar: 'Excluir'
+    });
+
+    if (!confirmado) {
       return;
     }
 
@@ -759,7 +775,7 @@ export class PainelMediadorComponent
           }
 
           this.loadPets();
-          alert('Animal excluído com sucesso!');
+          this.dialog.sucesso('Animal excluído com sucesso!');
         },
 
         error: erro => {
@@ -778,19 +794,19 @@ export class PainelMediadorComponent
   // =====================================
 
   cadastrarPet(): void {
-    alert('Somente doadores podem cadastrar animais.');
+    this.dialog.aviso('Somente doadores podem cadastrar animais.');
   }
 
   marcarComoAdotado(pet: PetComDoador): void {
     this.setActiveTab('solicitacoes-adocao');
 
-    alert(
+    this.dialog.info(
       `Para concluir a adoção de ${pet.nome}, aprove a solicitação correspondente.`
     );
   }
 
   openEditPet(_pet: PetComDoador): void {
-    alert('Somente o doador responsável pode editar o animal.');
+    this.dialog.aviso('Somente o doador responsável pode editar o animal.');
   }
 
   cancelEditPet(): void {
@@ -801,7 +817,7 @@ export class PainelMediadorComponent
 
   saveEditPet(): void {
     this.cancelEditPet();
-    alert('A edição é exclusiva do doador.');
+    this.dialog.aviso('A edição é exclusiva do doador.');
   }
 
   // =====================================
@@ -851,7 +867,7 @@ export class PainelMediadorComponent
   // =====================================
 
   abrirModalEdicao(_depoimento: Depoimento): void {
-    alert('A edição do texto de depoimentos não está disponível.');
+    this.dialog.aviso('A edição do texto de depoimentos não está disponível.');
   }
 
   cancelarEdicaoDepoimento(): void {
@@ -863,7 +879,7 @@ export class PainelMediadorComponent
   salvarEdicaoDepoimento(): void {
     this.cancelarEdicaoDepoimento();
 
-    alert('O mediador pode aprovar ou rejeitar depoimentos.');
+    this.dialog.info('O mediador pode aprovar ou rejeitar depoimentos.');
   }
 
   @HostListener('document:keydown.escape')
@@ -907,7 +923,7 @@ export class PainelMediadorComponent
     }
 
     if (depoimento.status !== 'pendente') {
-      alert('Este depoimento já foi avaliado.');
+      this.dialog.aviso('Este depoimento já foi avaliado.');
       return;
     }
 
@@ -935,7 +951,7 @@ export class PainelMediadorComponent
 
         this.loadDepoimentos();
 
-        alert(
+        this.dialog.sucesso(
           status === 'aprovado'
             ? 'Depoimento aprovado!'
             : 'Depoimento rejeitado.'
@@ -959,8 +975,15 @@ export class PainelMediadorComponent
     this.avaliarDepoimento(depoimento, 'aprovado');
   }
 
-  rejeitarDepoimento(depoimento: Depoimento): void {
-    if (confirm('Deseja rejeitar este depoimento?')) {
+  async rejeitarDepoimento(depoimento: Depoimento): Promise<void> {
+    const confirmado = await this.dialog.confirmar({
+      titulo: 'Rejeitar depoimento',
+      mensagem: 'Deseja rejeitar este depoimento?',
+      confirmar: 'Rejeitar',
+      variante: 'rejeicao'
+    });
+
+    if (confirmado) {
       this.avaliarDepoimento(depoimento, 'rejeitado');
     }
   }
@@ -969,10 +992,10 @@ export class PainelMediadorComponent
   // AVALIAR SOLICITAÇÕES DE ADOÇÃO
   // =====================================
 
-  private avaliarSolicitacao(
+  private async avaliarSolicitacao(
     solicitacao: SolicitacaoAdocao,
     status: 'aprovada' | 'rejeitada'
-  ): void {
+  ): Promise<void> {
 
     const usuario = this.currentUser;
 
@@ -981,7 +1004,7 @@ export class PainelMediadorComponent
     }
 
     if (solicitacao.status !== 'pendente') {
-      alert('Esta solicitação já foi avaliada.');
+      this.dialog.aviso('Esta solicitação já foi avaliada.');
       return;
     }
 
@@ -993,7 +1016,14 @@ export class PainelMediadorComponent
       ? 'Deseja aprovar esta adoção?'
       : 'Deseja rejeitar esta solicitação?';
 
-    if (!confirm(mensagem)) {
+    const confirmado = await this.dialog.confirmar({
+      titulo: status === 'aprovada' ? 'Aprovar adoção' : 'Rejeitar solicitação',
+      mensagem,
+      confirmar: status === 'aprovada' ? 'Aprovar' : 'Rejeitar',
+      variante: status === 'aprovada' ? 'aprovacao' : 'rejeicao'
+    });
+
+    if (!confirmado) {
       return;
     }
 
@@ -1018,7 +1048,7 @@ export class PainelMediadorComponent
         this.loadSolicitacoesAdocao();
         this.loadPets();
 
-        alert(
+        this.dialog.sucesso(
           status === 'aprovada'
             ? 'Adoção aprovada com sucesso!'
             : 'Solicitação rejeitada.'
@@ -1068,7 +1098,7 @@ export class PainelMediadorComponent
   }
 
   limparPetsAdotados(): void {
-    alert(
+    this.dialog.info(
       'Os animais adotados devem permanecer no histórico do sistema.'
     );
   }
@@ -1085,7 +1115,7 @@ export class PainelMediadorComponent
     }
 
     if (!this.podeDesativar(alvo) || !alvo.id) {
-      alert('Este usuário não pode ser desativado.');
+      this.dialog.aviso('Este usuário não pode ser desativado.');
       return;
     }
 
@@ -1093,7 +1123,13 @@ export class PainelMediadorComponent
       return;
     }
 
-    if (!confirm(`Deseja desativar ${alvo.nome}?`)) {
+    const confirmado = await this.dialog.confirmarIrreversivel({
+      titulo: 'Desativar usuário',
+      mensagem: `Deseja desativar ${alvo.nome}?`,
+      confirmar: 'Desativar'
+    });
+
+    if (!confirmado) {
       return;
     }
 
@@ -1108,7 +1144,7 @@ export class PainelMediadorComponent
       }
 
       if (!resultado.success) {
-        alert(
+        this.dialog.erro(
           resultado.error ||
           'Não foi possível desativar o usuário.'
         );
@@ -1117,7 +1153,7 @@ export class PainelMediadorComponent
       }
 
       await this.loadUsuarios();
-      alert('Usuário desativado com sucesso!');
+      this.dialog.sucesso('Usuário desativado com sucesso!');
 
     } catch (erro) {
       if (this.sessaoValida(usuario)) {

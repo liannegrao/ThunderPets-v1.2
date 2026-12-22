@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { DepoimentoService } from '../../services/depoimento.service';
+import { DialogService } from '../../services/dialog.service';
 
 @Component({
   selector: 'app-comentar',
@@ -18,7 +19,7 @@ export class ComentarComponent implements OnInit {
   selectedFileName: string | null = null;
   isSubmitting = false;
 
-  constructor(private fb: FormBuilder, private router: Router, private depoimentoService: DepoimentoService) {
+  constructor(private fb: FormBuilder, private router: Router, private depoimentoService: DepoimentoService, private dialog: DialogService) {
     this.comentarioForm = this.createComentarioForm();
   }
 
@@ -51,7 +52,7 @@ export class ComentarComponent implements OnInit {
     }
 
     if (!this.comentarioForm.valid) {
-      alert('❌ Por favor, preencha todos os campos corretamente.');
+      this.dialog.aviso('Por favor, preencha todos os campos corretamente.');
       return;
     }
 
@@ -63,12 +64,12 @@ export class ComentarComponent implements OnInit {
     }).subscribe({
       next: () => {
         this.isSubmitting = false;
-        alert('Depoimento enviado com sucesso!\n\nObrigado por compartilhar sua experiência.');
+        this.dialog.sucesso('Depoimento enviado com sucesso! Obrigado por compartilhar sua experiência.');
         this.router.navigate(['/']);
       },
       error: () => {
         this.isSubmitting = false;
-        alert('Não foi possível enviar o depoimento.');
+        this.dialog.erro('Não foi possível enviar o depoimento.');
       }
     });
   }

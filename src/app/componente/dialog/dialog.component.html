@@ -1,0 +1,85 @@
+<div class="tp-avisos" aria-live="polite" aria-relevant="additions">
+  <div
+    *ngFor="let aviso of avisos"
+    class="tp-aviso"
+    [class.tp-aviso-sucesso]="aviso.tipo === 'sucesso'"
+    [class.tp-aviso-erro]="aviso.tipo === 'erro'"
+    [class.tp-aviso-aviso]="aviso.tipo === 'aviso'"
+    [class.tp-aviso-info]="aviso.tipo === 'info'"
+    [attr.role]="aviso.tipo === 'erro' ? 'alert' : 'status'">
+    <p>{{ aviso.texto }}</p>
+    <button
+      type="button"
+      class="tp-aviso-fechar"
+      (click)="fecharAviso(aviso.id)"
+      aria-label="Fechar aviso">
+      ×
+    </button>
+  </div>
+</div>
+
+<div
+  class="tp-overlay"
+  *ngIf="estado"
+  (mousedown)="cancelar()">
+  <div
+    class="tp-dialogo"
+    [class.tp-variante-padrao]="estado.variante === 'padrao'"
+    [class.tp-variante-aprovacao]="estado.variante === 'aprovacao'"
+    [class.tp-variante-sucesso]="estado.variante === 'sucesso'"
+    [class.tp-variante-rejeicao]="estado.variante === 'rejeicao'"
+    [class.tp-variante-perigo]="estado.variante === 'perigo'"
+    [class.tp-variante-info]="estado.variante === 'info'"
+    [attr.role]="ehAlerta ? 'alertdialog' : 'dialog'"
+    aria-modal="true"
+    aria-labelledby="tpDialogoTitulo"
+    aria-describedby="tpDialogoTexto"
+    (mousedown)="$event.stopPropagation()">
+    <div class="tp-dialogo-cabeca">
+      <span class="tp-dialogo-icone" aria-hidden="true">
+        {{ icone }}
+      </span>
+      <h2 id="tpDialogoTitulo">{{ estado.titulo }}</h2>
+    </div>
+
+    <p
+      id="tpDialogoTexto"
+      class="tp-dialogo-texto"
+      *ngIf="estado.mensagem">
+      {{ estado.mensagem }}
+    </p>
+
+    <div class="tp-dialogo-campo" *ngIf="estado.modo === 'entrada'">
+      <label for="tpDialogoCampo">{{ estado.rotulo }}</label>
+      <textarea
+        id="tpDialogoCampo"
+        rows="5"
+        [maxLength]="estado.maxLength"
+        [placeholder]="estado.placeholder"
+        [(ngModel)]="textoEntrada">
+      </textarea>
+      <p class="tp-dialogo-erro" *ngIf="erroCampo" role="alert">
+        {{ erroCampo }}
+      </p>
+    </div>
+
+    <div class="tp-dialogo-acoes">
+      <button
+        type="button"
+        class="tp-btn-cancelar"
+        *ngIf="estado.modo !== 'informar'"
+        (click)="cancelar()">
+        {{ estado.cancelar }}
+      </button>
+      <button
+        type="button"
+        class="tp-btn-confirmar"
+        [class.perigo]="confirmarPerigo"
+        [class.sucesso]="confirmarSucesso"
+        [class.info]="confirmarInfo"
+        (click)="confirmar()">
+        {{ estado.confirmar }}
+      </button>
+    </div>
+  </div>
+</div>

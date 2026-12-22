@@ -1,5 +1,5 @@
 
-import { Component, HostListener, OnInit } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
 import {
@@ -21,6 +21,8 @@ import { AuthService } from '../../services/auth.service';
 
 import { AnimaisApiService } from '../../services/animais-api.service';
 
+import { DialogService } from '../../services/dialog.service';
+
 // =====================================
 // INTERFACE DO FORMULÁRIO
 // =====================================
@@ -40,9 +42,13 @@ export interface PetData {
   castrado: boolean;
   necessidades_especiais: string;
   energia: 'baixo' | 'medio' | 'alto';
+  saude: string;
+  cuidados: string;
 
   fotos: string[];
   descricao: string;
+  historia: string;
+  casaIdeal: string;
   caracteristicas_positivas: string;
   localizacao: string;
   contato?: string;
@@ -63,7 +69,7 @@ export interface PetData {
   styleUrl: './cadastrar-pet.component.css'
 })
 
-export class CadastrarPetComponent implements OnInit {
+export class CadastrarPetComponent implements OnInit, OnDestroy {
 
   currentStep = 1;
   totalSteps = 3;
@@ -71,6 +77,8 @@ export class CadastrarPetComponent implements OnInit {
   usuarioAtual: any = null;
 
   selectedImages = '';
+
+  nomeArquivoFoto = '';
 
   isEditMode = false;
 
@@ -92,7 +100,25 @@ export class CadastrarPetComponent implements OnInit {
 
   private fotoExistente = '';
 
+  private previewLocal = '';
+
   private leituraFotoId = 0;
+
+  private readonly tiposFoto = [
+    'image/jpeg',
+    'image/jpg',
+    'image/png',
+    'image/webp'
+  ];
+
+  private readonly extensoesFoto = [
+    '.jpg',
+    '.jpeg',
+    '.png',
+    '.webp'
+  ];
+
+  private readonly limiteFoto = 5 * 1024 * 1024;
 
   readonly racaSrd = 'Sem raça definida (SRD)';
 
@@ -193,7 +219,8 @@ export class CadastrarPetComponent implements OnInit {
     private route: ActivatedRoute,
     private petService: PetsService,
     private authService: AuthService,
-    private animaisApi: AnimaisApiService
+    private animaisApi: AnimaisApiService,
+    private dialog: DialogService
   ) {
 
     this.petForm = this.createPetForm();
@@ -225,7 +252,7 @@ export class CadastrarPetComponent implements OnInit {
 
     if (usuario.role !== 'doador') {
 
-      alert('Somente doadores podem cadastrar animais.');
+      this.dialog.aviso('Somente doadores podem cadastrar animais.');
 
       this.router.navigate([
         this.authService.getPanelRoute(usuario.role)
@@ -236,6 +263,10 @@ export class CadastrarPetComponent implements OnInit {
     }
 
     this.usuarioAtual = usuario;
+
+    this.petForm.get('contato')?.setValue(
+      usuario.telefone || ''
+    );
 
     const params = this.route.snapshot.queryParamMap;
 
@@ -252,7 +283,7 @@ export class CadastrarPetComponent implements OnInit {
 
       if (!this.editingPetId) {
 
-        alert('Animal inválido.');
+        this.dialog.erro('Animal inválido.');
 
         this.voltarAoPainel();
 
@@ -343,12 +374,7 @@ export class CadastrarPetComponent implements OnInit {
         Validators.required
       ],
 
-      genero: [
-        {
-          value: '',
-          disabled: true
-        }
-      ],
+      genero: [''],
 
       // Etapa 2 - Saúde e personalidade
 
@@ -362,6 +388,10 @@ export class CadastrarPetComponent implements OnInit {
 
       necessidades_especiais: [''],
 
+      saude: [''],
+
+      cuidados: [''],
+
       energia: [
         'medio',
         Validators.required
@@ -370,6 +400,10 @@ export class CadastrarPetComponent implements OnInit {
       // Etapa 3 - Foto e descrição
 
       fotos: [[]],
+
+      historia: [''],
+
+      casaIdeal: [''],
 
       descricao: [
         '',
@@ -629,6 +663,41 @@ export class CadastrarPetComponent implements OnInit {
 
   }
 
+  selecionarGenero(valor: 'macho' | 'femea' | null): void {
+
+    const campo = this.petForm.get('genero');
+
+    if (!campo) {
+      return;
+    }
+
+    campo.setValue(valor || '');
+    campo.markAsTouched();
+
+  }
+
+  private normalizarGenero(
+    valor: string | null | undefined
+  ): 'macho' | 'femea' | null {
+
+    const chave = String(valor || '')
+      .trim()
+      .toLocaleLowerCase('pt-BR')
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '');
+
+    if (chave === 'macho' || chave === 'm' || chave === 'masculino') {
+      return 'macho';
+    }
+
+    if (chave === 'femea' || chave === 'f' || chave === 'feminino') {
+      return 'femea';
+    }
+
+    return null;
+
+  }
+
   // =====================================
   // SELECIONAR FOTO
   // =====================================
@@ -644,85 +713,35 @@ export class CadastrarPetComponent implements OnInit {
     const file = input.files?.[0];
 
     if (!file) {
+      this.mostrarPreviewAtual();
       return;
     }
 
-    const formatosPermitidos = [
-      'image/jpeg',
-      'image/png',
-      'image/webp'
-    ];
+    const validacao = this.validarArquivoFoto(file);
 
-    if (!formatosPermitidos.includes(file.type)) {
-
-      alert('Selecione uma imagem JPG, PNG ou WEBP.');
+    if (!validacao.ok) {
 
       input.value = '';
 
-      return;
+      this.mostrarPreviewAtual();
 
-    }
-
-    const tamanhoMaximo = 5 * 1024 * 1024;
-
-    if (file.size > tamanhoMaximo) {
-
-      alert('A imagem deve possuir no máximo 5 MB.');
-
-      input.value = '';
+      this.dialog.aviso(validacao.mensagem);
 
       return;
 
     }
 
-    const leituraAtual = ++this.leituraFotoId;
+    this.leituraFotoId++;
+    this.isReadingPhoto = false;
+    this.arquivoFoto = file;
+    this.nomeArquivoFoto = file.name;
+    this.limparPreviewLocal();
+    this.previewLocal = URL.createObjectURL(file);
+    this.selectedImages = this.previewLocal;
 
-    this.isReadingPhoto = true;
-
-    const reader = new FileReader();
-
-    reader.onload = () => {
-
-      if (leituraAtual !== this.leituraFotoId) {
-        return;
-      }
-
-      if (typeof reader.result !== 'string') {
-
-        this.isReadingPhoto = false;
-
-        return;
-
-      }
-
-      // O File será enviado para a API.
-      // O Base64 é utilizado apenas na prévia.
-
-      this.arquivoFoto = file;
-
-      this.selectedImages = reader.result;
-
-      this.petForm.get('fotos')?.setValue([
-        this.selectedImages
-      ]);
-
-      this.isReadingPhoto = false;
-
-    };
-
-    reader.onerror = () => {
-
-      if (leituraAtual !== this.leituraFotoId) {
-        return;
-      }
-
-      this.isReadingPhoto = false;
-
-      alert('Não foi possível abrir a imagem.');
-
-    };
-
-    reader.readAsDataURL(file);
+    this.petForm.get('fotos')?.setValue([
+      file.name
+    ]);
 
     input.value = '';
 
@@ -746,9 +765,19 @@ export class CadastrarPetComponent implements OnInit {
 
     this.fotoExistente = '';
 
+    this.nomeArquivoFoto = '';
+
+    this.limparPreviewLocal();
+
     this.selectedImages = '';
 
     this.petForm.get('fotos')?.setValue([]);
+
+  }
+
+  ngOnDestroy(): void {
+
+    this.limparPreviewLocal();
 
   }
 
@@ -773,7 +802,7 @@ export class CadastrarPetComponent implements OnInit {
       usuario?.role !== 'doador'
     ) {
 
-      alert('Faça login como doador.');
+      this.dialog.aviso('Faça login como doador.');
 
       this.router.navigate(['/auth']);
 
@@ -790,7 +819,7 @@ export class CadastrarPetComponent implements OnInit {
 
       this.petForm.markAllAsTouched();
 
-      alert('Preencha corretamente todas as etapas.');
+      this.dialog.aviso('Preencha corretamente todas as etapas.');
 
       return;
 
@@ -804,7 +833,7 @@ export class CadastrarPetComponent implements OnInit {
       )
     ) {
 
-      alert('Não foi possível identificar o animal.');
+      this.dialog.erro('Não foi possível identificar o animal.');
 
       return;
 
@@ -847,7 +876,11 @@ export class CadastrarPetComponent implements OnInit {
 
         this.fotoExistente = fotoUrl;
 
+        this.limparPreviewLocal();
+
         this.selectedImages = fotoUrl;
+
+        this.nomeArquivoFoto = 'Foto atual';
 
         this.arquivoFoto = null;
 
@@ -907,6 +940,8 @@ export class CadastrarPetComponent implements OnInit {
 
         porte: dados.porte,
 
+        genero: this.normalizarGenero(dados.genero),
+
         energia: dados.energia,
 
         personalidade:
@@ -951,16 +986,18 @@ export class CadastrarPetComponent implements OnInit {
           this.petOriginal?.beneficioEmocional || '',
 
         saude:
-          this.petOriginal?.saude || '',
+          dados.saude?.trim() || null,
 
         cuidados:
-          this.petOriginal?.cuidados || '',
+          this.petOriginal?.codigoCatalogo
+            ? (this.petOriginal.cuidados || '')
+            : (dados.cuidados?.trim() || null),
 
         historia:
-          this.petOriginal?.historia || '',
+          dados.historia?.trim() || null,
 
         casaIdeal:
-          this.petOriginal?.casaIdeal || ''
+          dados.casaIdeal?.trim() || null
 
       };
 
@@ -980,9 +1017,13 @@ export class CadastrarPetComponent implements OnInit {
 
         );
 
-        alert(
-          'Animal atualizado! O cadastro será avaliado novamente pelo mediador.'
-        );
+        await this.dialog.informar({
+          titulo: 'Cadastro atualizado',
+          mensagem:
+            'As alterações foram salvas e aguardam nova aprovação do mediador.',
+          confirmar: 'Voltar ao painel',
+          variante: 'sucesso'
+        });
 
       } else {
 
@@ -994,9 +1035,13 @@ export class CadastrarPetComponent implements OnInit {
 
         );
 
-        alert(
-          'Animal cadastrado com sucesso! Aguarde a aprovação do mediador.'
-        );
+        await this.dialog.informar({
+          titulo: 'Cadastro concluído',
+          mensagem:
+            'O registro do animal foi concluído e agora aguarda a aprovação do mediador.',
+          confirmar: 'Voltar ao painel',
+          variante: 'sucesso'
+        });
 
       }
 
@@ -1009,7 +1054,7 @@ export class CadastrarPetComponent implements OnInit {
         error
       );
 
-      alert(this.tratarErro(error));
+      this.dialog.erro(this.tratarErro(error));
 
     } finally {
 
@@ -1127,7 +1172,15 @@ export class CadastrarPetComponent implements OnInit {
         ? ''
         : fotoSalva;
 
+      this.limparPreviewLocal();
+
+      this.arquivoFoto = null;
+
       this.selectedImages = this.fotoExistente;
+
+      this.nomeArquivoFoto = this.fotoExistente
+        ? 'Foto atual'
+        : '';
 
       this.petForm.patchValue({
 
@@ -1143,6 +1196,8 @@ export class CadastrarPetComponent implements OnInit {
 
         porte: pet.porte,
 
+        genero: this.normalizarGenero(pet.genero) || '',
+
         energia,
 
         temperamento: temperamentos,
@@ -1155,6 +1210,20 @@ export class CadastrarPetComponent implements OnInit {
 
         necessidades_especiais:
           pet.necessidadesEspeciais || '',
+
+        saude:
+          pet.saude || '',
+
+        cuidados:
+          pet.codigoCatalogo
+            ? ''
+            : (pet.cuidados || ''),
+
+        historia:
+          pet.historia || '',
+
+        casaIdeal:
+          pet.casaIdeal || '',
 
         descricao:
           pet.descricao || '',
@@ -1171,6 +1240,12 @@ export class CadastrarPetComponent implements OnInit {
             : []
 
       });
+
+      if (pet.codigoCatalogo) {
+        this.petForm.get('cuidados')?.disable();
+      } else {
+        this.petForm.get('cuidados')?.enable();
+      }
 
       await this.carregarRacas(
         String(pet.especie || 'cachorro')
@@ -1189,7 +1264,7 @@ export class CadastrarPetComponent implements OnInit {
         error
       );
 
-      alert(this.tratarErro(error));
+      this.dialog.erro(this.tratarErro(error));
 
       this.voltarAoPainel();
 
@@ -1204,6 +1279,69 @@ export class CadastrarPetComponent implements OnInit {
   // =====================================
   // TRATAMENTO DE ERROS
   // =====================================
+
+  private extensaoArquivo(nome: string): string {
+
+    const texto = String(nome || '');
+    const ponto = texto.lastIndexOf('.');
+
+    return ponto >= 0
+      ? texto.slice(ponto).toLowerCase()
+      : '';
+
+  }
+
+  private validarArquivoFoto(
+    arquivo: File
+  ): { ok: boolean; mensagem: string } {
+
+    const tipo = String(arquivo.type || '').toLowerCase();
+    const extensao = this.extensaoArquivo(arquivo.name);
+    const tipoAceito = !tipo || this.tiposFoto.includes(tipo);
+    const extensaoAceita = this.extensoesFoto.includes(extensao);
+
+    if (!tipoAceito || !extensaoAceita) {
+      return {
+        ok: false,
+        mensagem: 'Selecione uma imagem JPG, PNG ou WEBP.'
+      };
+    }
+
+    if (arquivo.size > this.limiteFoto) {
+      return {
+        ok: false,
+        mensagem: 'A foto deve ter até 5 MB.'
+      };
+    }
+
+    return { ok: true, mensagem: '' };
+
+  }
+
+  private limparPreviewLocal(): void {
+
+    if (!this.previewLocal) {
+      return;
+    }
+
+    URL.revokeObjectURL(this.previewLocal);
+    this.previewLocal = '';
+
+  }
+
+  private mostrarPreviewAtual(): void {
+
+    if (this.previewLocal) {
+      this.selectedImages = this.previewLocal;
+      return;
+    }
+
+    this.selectedImages = this.fotoExistente;
+    this.nomeArquivoFoto = this.fotoExistente
+      ? (this.nomeArquivoFoto || 'Foto atual')
+      : '';
+
+  }
 
   private fotoEhPlaceholder(
     url: string | null | undefined
@@ -1907,13 +2045,20 @@ export class CadastrarPetComponent implements OnInit {
 
   }
 
-  cancelCadastro(): void {
+  async cancelCadastro(): Promise<void> {
 
     if (this.isSaving) {
       return;
     }
 
-    if (confirm('Deseja cancelar o cadastro?')) {
+    const confirmado = await this.dialog.confirmar({
+      titulo: 'Cancelar cadastro',
+      mensagem: 'Deseja cancelar o cadastro?',
+      confirmar: 'Cancelar cadastro',
+      cancelar: 'Continuar preenchendo'
+    });
+
+    if (confirmado) {
 
       this.voltarAoPainel();
 

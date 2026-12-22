@@ -17,6 +17,7 @@ import {
 import { Pet, PetsService } from './pets.service';
 import { AuthService, Usuario } from './auth.service';
 import { environment } from '../../environments/environment';
+import { DialogService } from './dialog.service';
 
 // =====================================
 // STATUS DA SOLICITAÇÃO
@@ -169,7 +170,9 @@ export class AdocaoService {
 
     private authService: AuthService,
 
-    private petsService: PetsService
+    private petsService: PetsService,
+
+    private dialog: DialogService
 
   ) {
 
@@ -600,7 +603,7 @@ export class AdocaoService {
 
     ) {
 
-      alert('Somente adotantes podem solicitar adoção.');
+      this.dialog.aviso('Somente adotantes podem solicitar adoção.');
 
       return;
 
@@ -614,7 +617,7 @@ export class AdocaoService {
 
       next: () => {
 
-        alert(
+        this.dialog.sucesso(
 
           'Solicitação enviada! Aguarde a avaliação do mediador.'
 
@@ -624,7 +627,7 @@ export class AdocaoService {
 
       error: erro => {
 
-        alert(this.tratarErro(erro));
+        this.dialog.erro(this.tratarErro(erro));
 
       }
 
@@ -644,7 +647,7 @@ export class AdocaoService {
 
     ) {
 
-      alert('Somente mediadores podem aprovar adoções.');
+      this.dialog.aviso('Somente mediadores podem aprovar adoções.');
 
       return;
 
@@ -662,13 +665,13 @@ export class AdocaoService {
 
       next: () => {
 
-        alert('Adoção aprovada com sucesso!');
+        this.dialog.sucesso('Adoção aprovada com sucesso!');
 
       },
 
       error: erro => {
 
-        alert(this.tratarErro(erro));
+        this.dialog.erro(this.tratarErro(erro));
 
       }
 
@@ -688,7 +691,7 @@ export class AdocaoService {
 
     ) {
 
-      alert('Somente mediadores podem rejeitar adoções.');
+      this.dialog.aviso('Somente mediadores podem rejeitar adoções.');
 
       return;
 
@@ -706,13 +709,13 @@ export class AdocaoService {
 
       next: () => {
 
-        alert('Solicitação rejeitada.');
+        this.dialog.sucesso('Solicitação rejeitada.');
 
       },
 
       error: erro => {
 
-        alert(this.tratarErro(erro));
+        this.dialog.erro(this.tratarErro(erro));
 
       }
 
@@ -768,7 +771,7 @@ export class AdocaoService {
 
   ): void {
 
-    alert(
+    this.dialog.info(
 
       'O histórico de adoções é preservado no banco de dados.'
 

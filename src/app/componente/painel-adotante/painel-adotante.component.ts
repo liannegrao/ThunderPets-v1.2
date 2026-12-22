@@ -19,6 +19,7 @@ import { catchError, of, switchMap } from 'rxjs';
 import { SlicePipe, TitleCasePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../services/auth.service';
+import { DialogService } from '../../services/dialog.service';
 
 interface DisponibilidadeOption {
   value: string;
@@ -134,7 +135,8 @@ export class PainelAdotanteComponent implements OnInit {
     private adocaoService: AdocaoService,
     private authService: AuthService,
     private animaisApi: AnimaisApiService,
-    private route: ActivatedRoute
+    private route: ActivatedRoute,
+    private dialog: DialogService
   ) {}
 
   ngOnInit() {
@@ -296,6 +298,24 @@ export class PainelAdotanteComponent implements OnInit {
     return [beneficiosMap[beneficio] || { label: 'Compatível', value: 50 }];
   }
 
+  rotuloGenero(value: string | null | undefined): string {
+    const chave = String(value || '')
+      .trim()
+      .toLocaleLowerCase('pt-BR')
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '');
+
+    if (chave === 'macho') {
+      return 'Macho';
+    }
+
+    if (chave === 'femea') {
+      return 'Fêmea';
+    }
+
+    return 'Não informado';
+  }
+
   openPetDetails(pet: Pet) {
     this.selectedMatch = null;
     this.selectedPet = pet;
@@ -348,7 +368,7 @@ export class PainelAdotanteComponent implements OnInit {
     }
 
     if (currentUser.role !== 'adotante') {
-      alert('Somente um adotante autenticado pode solicitar adoção.');
+      this.dialog.aviso('Somente um adotante autenticado pode solicitar adoção.');
       return false;
     }
 
@@ -404,7 +424,7 @@ export class PainelAdotanteComponent implements OnInit {
       },
       error: (error) => {
         console.error('❌ Erro ao enviar solicitação de adoção:', error);
-        alert('❌ Erro ao enviar solicitação de adoção. Tente novamente.');
+        this.dialog.erro('Erro ao enviar solicitação de adoção. Tente novamente.');
       }
     });
   }
@@ -484,9 +504,13 @@ export class PainelAdotanteComponent implements OnInit {
       );
     }
 
-    // Ordenar por data de cadastro (mais recentes primeiro)
+    // Mais recentes primeiro (aprovação atualiza dataCadastro).
     filtrados.sort((a, b) => {
-      // Para pets sem ID de data, usar o ID para ordenar
+      const dataA = Date.parse(a.dataCadastro || '') || 0;
+      const dataB = Date.parse(b.dataCadastro || '') || 0;
+      if (dataB !== dataA) {
+        return dataB - dataA;
+      }
       return b.id - a.id;
     });
 
@@ -532,8 +556,18 @@ export class PainelAdotanteComponent implements OnInit {
     this.stats.rejeitadas = this.solicitacoes.filter(s => s.status === 'rejeitada').length;
   }
 
-  limparHistorico() {
-    if (this.currentUser && confirm('Tem certeza que deseja limpar o histórico de solicitações aprovadas e rejeitadas?')) {
+  async limparHistorico() {
+    if (!this.currentUser) {
+      return;
+    }
+
+    const confirmado = await this.dialog.confirmar({
+      titulo: 'Limpar histórico',
+      mensagem: 'Tem certeza que deseja limpar o histórico de solicitações aprovadas e rejeitadas?',
+      confirmar: 'Limpar histórico'
+    });
+
+    if (confirmado) {
       this.adocaoService.limparHistoricoSolicitacoes(this.currentUser.email);
     }
   }
@@ -562,15 +596,19 @@ export class PainelAdotanteComponent implements OnInit {
   }
 
   // Excluir pet (apenas para mediadores) via API
-  excluirPet(event: Event, pet: Pet): void {
+  async excluirPet(event: Event, pet: Pet): Promise<void> {
     event.stopPropagation();
 
     if (!this.isUserMediator()) {
-      alert('❌ Você não tem permissão para excluir pets.');
+      this.dialog.aviso('Você não tem permissão para excluir pets.');
       return;
     }
 
-    const confirmacao = confirm(`🗑️ Tem certeza que deseja excluir "${pet.nome}"? Esta ação não pode ser desfeita.`);
+    const confirmacao = await this.dialog.confirmarIrreversivel({
+      titulo: 'Excluir animal',
+      mensagem: `Tem certeza que deseja excluir "${pet.nome}"? Esta ação não pode ser desfeita.`,
+      confirmar: 'Excluir'
+    });
 
     if (!confirmacao) return;
 
@@ -578,12 +616,11 @@ export class PainelAdotanteComponent implements OnInit {
       next: () => {
         this.petsDisponiveis = this.petsDisponiveis.filter(p => p.id !== pet.id);
         this.aplicarFiltros();
-        console.log(`✅ Pet "${pet.nome}" excluído via API`);
-        alert(`✅ "${pet.nome}" foi excluído com sucesso.`);
+        this.dialog.sucesso(`"${pet.nome}" foi excluído com sucesso.`);
       },
       error: (error) => {
         console.error('Erro ao excluir pet:', error);
-        alert('❌ Erro ao excluir pet. Tente novamente.');
+        this.dialog.erro('Erro ao excluir pet. Tente novamente.');
       }
     });
   }
@@ -620,7 +657,7 @@ export class PainelAdotanteComponent implements OnInit {
   // Salvar alterações do perfil
   async salvarPerfil(): Promise<void> {
     if (this.profileForm.invalid) {
-      alert('❌ Preencha todos os campos obrigatórios corretamente.');
+      this.dialog.aviso('Preencha todos os campos obrigatórios corretamente.');
       return;
     }
 
@@ -633,14 +670,14 @@ export class PainelAdotanteComponent implements OnInit {
     });
 
     if (!resultado.success) {
-      alert(resultado.error || 'Não foi possível atualizar o perfil.');
+      this.dialog.erro(resultado.error || 'Não foi possível atualizar o perfil.');
       return;
     }
 
     this.currentUser = this.authService.getCurrentUserValue();
     this.showEditProfile = false;
     this.selectedFile = null;
-    alert('Perfil atualizado com sucesso!');
+    this.dialog.sucesso('Perfil atualizado com sucesso!');
   }
 
   // Manipular seleção de arquivo
@@ -649,13 +686,13 @@ export class PainelAdotanteComponent implements OnInit {
     if (file) {
       // Verificar tamanho (máximo 5MB)
       if (file.size > 5 * 1024 * 1024) {
-        alert('❌ A imagem deve ter no máximo 5MB.');
+        this.dialog.aviso('A imagem deve ter no máximo 5MB.');
         return;
       }
 
       // Verificar tipo
       if (!file.type.startsWith('image/')) {
-        alert('❌ Selecione apenas arquivos de imagem.');
+        this.dialog.aviso('Selecione apenas arquivos de imagem.');
         return;
       }
 

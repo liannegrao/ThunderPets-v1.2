@@ -478,7 +478,7 @@
             <span class="pet-info-item">
 
               {{ pet.idade == null
-                ? 'Idade não informada'
+                ? 'Não informado'
                 : calcularIdade(pet.idade) }}
 
             </span>
@@ -830,7 +830,7 @@
               <span class="detail-value">
 
                 {{ selectedPet.idade == null
-                  ? 'Não informada'
+                  ? 'Não informado'
                   : calcularIdade(selectedPet.idade) }}
 
               </span>
@@ -842,7 +842,17 @@
               <span class="detail-label">Porte:</span>
 
               <span class="detail-value">
-                {{ selectedPet.porte | titlecase }}
+                {{ selectedPet.porte ? (selectedPet.porte | titlecase) : 'Não informado' }}
+              </span>
+
+            </div>
+
+            <div class="detail-item">
+
+              <span class="detail-label">Gênero:</span>
+
+              <span class="detail-value">
+                {{ rotuloGenero(selectedPet.genero) }}
               </span>
 
             </div>
@@ -852,7 +862,7 @@
               <span class="detail-label">Nível de Energia:</span>
 
               <span class="detail-value">
-                {{ selectedPet.energia | titlecase }}
+                {{ selectedPet.energia ? (selectedPet.energia | titlecase) : 'Não informado' }}
               </span>
 
             </div>
@@ -862,7 +872,7 @@
               <span class="detail-label">Localização:</span>
 
               <span class="detail-value">
-                {{ selectedPet.localizacao || 'Não informada' }}
+                {{ selectedPet.localizacao || 'Não informado' }}
               </span>
 
             </div>
@@ -882,7 +892,7 @@
             <span class="detail-label">Descrição:</span>
 
             <span class="detail-value">
-              {{ selectedPet.descricao || 'Não informada' }}
+              {{ selectedPet.descricao || 'Não informado' }}
             </span>
 
           </div>
@@ -892,7 +902,7 @@
             <span class="detail-label">Personalidade:</span>
 
             <span class="detail-value">
-              {{ selectedPet.personalidade || 'Não informada' }}
+              {{ selectedPet.personalidade || 'Não informado' }}
             </span>
 
           </div>
@@ -904,7 +914,7 @@
             </span>
 
             <span class="detail-value">
-              {{ selectedPet.caracteristicas_positivas || 'Não informadas' }}
+              {{ selectedPet.caracteristicas_positivas || 'Não informado' }}
             </span>
 
           </div>
@@ -970,7 +980,7 @@
             <span class="detail-label">Saúde:</span>
 
             <span class="detail-value">
-              {{ selectedPet.saude || 'Não informada' }}
+              {{ selectedPet.saude || 'Não informado' }}
             </span>
 
           </div>
@@ -980,7 +990,7 @@
             <span class="detail-label">Cuidados específicos:</span>
 
             <span class="detail-value">
-              {{ selectedPet.cuidados || 'Não informados' }}
+              {{ selectedPet.cuidados || 'Não informado' }}
             </span>
 
           </div>
@@ -990,7 +1000,7 @@
             <span class="detail-label">Necessidades especiais:</span>
 
             <span class="detail-value">
-              {{ selectedPet.necessidadesEspeciais || 'Não informadas' }}
+              {{ selectedPet.necessidadesEspeciais || 'Não informado' }}
             </span>
 
           </div>
@@ -1008,7 +1018,7 @@
             <span class="detail-label">História:</span>
 
             <span class="detail-value">
-              {{ selectedPet.historia || 'Não informada' }}
+              {{ selectedPet.historia || 'Não informado' }}
             </span>
 
           </div>
@@ -1018,7 +1028,7 @@
             <span class="detail-label">Casa ideal:</span>
 
             <span class="detail-value">
-              {{ selectedPet.casaIdeal || 'Não informada' }}
+              {{ selectedPet.casaIdeal || 'Não informado' }}
             </span>
 
           </div>

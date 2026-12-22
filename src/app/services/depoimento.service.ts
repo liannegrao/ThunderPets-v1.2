@@ -5,6 +5,8 @@ import { HttpClient } from '@angular/common/http';
 
 import { environment } from '../../environments/environment';
 
+import { DialogService } from './dialog.service';
+
 import {
   BehaviorSubject,
   Observable,
@@ -118,7 +120,10 @@ export class DepoimentoService {
   public erro$ =
     this.erroSubject.asObservable();
 
-  constructor(private http: HttpClient) {
+  constructor(
+    private http: HttpClient,
+    private dialog: DialogService
+  ) {
 
     this.loadDepoimentos();
 
@@ -425,7 +430,7 @@ export class DepoimentoService {
           erro
         );
 
-        alert(
+        this.dialog.erro(
           'Não foi possível enviar o depoimento.'
         );
 
@@ -466,7 +471,7 @@ export class DepoimentoService {
           erro
         );
 
-        alert(
+        this.dialog.erro(
           'Não foi possível aprovar o depoimento.'
         );
 
@@ -507,7 +512,7 @@ export class DepoimentoService {
           erro
         );
 
-        alert(
+        this.dialog.erro(
           'Não foi possível rejeitar o depoimento.'
         );
 
@@ -533,7 +538,7 @@ export class DepoimentoService {
 
     );
 
-    alert(
+    this.dialog.aviso(
       'A edição de depoimentos não está disponível.'
     );
 

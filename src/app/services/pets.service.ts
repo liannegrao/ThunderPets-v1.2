@@ -43,6 +43,8 @@ export interface Pet {
 
   porte: 'pequeno' | 'medio' | 'grande';
 
+  genero?: string | null;
+
   energia: EnergiaPet;
 
   personalidade: string;
@@ -74,6 +76,8 @@ export interface Pet {
   foto_url?: string;
 
   localizacao?: string;
+
+  codigoCatalogo?: string | null;
 
   status?: string;
 
@@ -219,6 +223,8 @@ export class PetsService {
       ...dados,
 
       idade: dados.idade ?? null,
+
+      genero: dados.genero ?? null,
 
       energia: this.converterEnergia(
         dados.energia

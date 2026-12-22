@@ -839,3 +839,7 @@ body.home-scroll #adote .pet-card .btn-outline:hover:not(:disabled) {
     color: #ffffff;
     border-color: #ea580c;
 }
+
+body.tp-dialogo-aberto {
+    overflow: hidden;
+}

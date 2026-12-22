@@ -24,6 +24,8 @@ import {
   SolicitacaoAdocao
 } from '../../services/adocao.service';
 
+import { DialogService } from '../../services/dialog.service';
+
 import {
   Subject,
   takeUntil,
@@ -40,6 +42,7 @@ interface PetDoador {
   especie: string;
   raca: string;
   porte: string;
+  genero?: string | null;
   energia: string;
   foto: string;
   foto_url?: string;
@@ -56,6 +59,17 @@ interface PetDoador {
   dataCadastro: string;
   descricao: string;
   localizacao: string;
+  idade: number | null;
+  personalidade: string;
+  saude: string;
+  cuidados: string;
+  historia: string;
+  casaIdeal: string;
+  vacinado?: boolean | null;
+  vermifugado?: boolean | null;
+  castrado?: boolean | null;
+  necessidadesEspeciais?: string | null;
+  caracteristicas_positivas?: string;
 }
 
 // =====================================
@@ -101,6 +115,10 @@ export class PainelDoadorComponent
 
   public showInteressados = false;
 
+  public showDetalhes = false;
+
+  public petDetalhes: PetDoador | null = null;
+
   public isLoading = false;
 
   public isLoadingSolicitacoes = false;
@@ -130,7 +148,8 @@ export class PainelDoadorComponent
     private authService: AuthService,
     private petsService: PetsService,
     private adocaoService: AdocaoService,
-    private router: Router
+    private router: Router,
+    private dialog: DialogService
   ) {}
 
   // =====================================
@@ -250,6 +269,8 @@ export class PainelDoadorComponent
 
             porte: pet.porte,
 
+            genero: pet.genero,
+
             energia: pet.energia,
 
             foto:
@@ -271,7 +292,36 @@ export class PainelDoadorComponent
               pet.descricao || '',
 
             localizacao:
-              pet.localizacao || ''
+              pet.localizacao || '',
+
+            idade: pet.idade ?? null,
+
+            personalidade:
+              pet.personalidade || '',
+
+            saude:
+              pet.saude || '',
+
+            cuidados:
+              pet.cuidados || '',
+
+            historia:
+              pet.historia || '',
+
+            casaIdeal:
+              pet.casaIdeal || '',
+
+            vacinado: pet.vacinado,
+
+            vermifugado: pet.vermifugado,
+
+            castrado: pet.castrado,
+
+            necessidadesEspeciais:
+              pet.necessidadesEspeciais,
+
+            caracteristicas_positivas:
+              pet.caracteristicas_positivas || ''
 
           }));
 
@@ -523,7 +573,7 @@ export class PainelDoadorComponent
 
     if (pet.status === 'adotado') {
 
-      alert(
+      this.dialog.aviso(
         'Animais adotados não podem ser editados.'
       );
 
@@ -550,7 +600,7 @@ export class PainelDoadorComponent
   // DELETE /api/Pets/{id}
   // =====================================
 
-  excluirPet(pet: PetDoador): void {
+  async excluirPet(pet: PetDoador): Promise<void> {
 
     const usuario = this.currentUser;
 
@@ -560,7 +610,7 @@ export class PainelDoadorComponent
 
     if (pet.status === 'adotado') {
 
-      alert(
+      this.dialog.aviso(
         'Animais adotados devem permanecer no histórico.'
       );
 
@@ -572,7 +622,13 @@ export class PainelDoadorComponent
       return;
     }
 
-    if (!confirm(`Deseja excluir ${pet.nome}?`)) {
+    const confirmado = await this.dialog.confirmarIrreversivel({
+      titulo: 'Excluir animal',
+      mensagem: `Deseja excluir ${pet.nome}? Esta ação não poderá ser desfeita.`,
+      confirmar: 'Excluir'
+    });
+
+    if (!confirmado) {
       return;
     }
 
@@ -606,7 +662,7 @@ export class PainelDoadorComponent
 
           this.atualizarEstatisticas();
 
-          alert('Animal excluído com sucesso!');
+          this.dialog.sucesso('Animal excluído com sucesso!');
 
           this.atualizarPainel();
 
@@ -619,7 +675,7 @@ export class PainelDoadorComponent
             error
           );
 
-          alert(
+          this.dialog.erro(
 
             error.error?.mensagem ||
 
@@ -657,6 +713,51 @@ export class PainelDoadorComponent
 
     this.interessados = [];
 
+  }
+
+  abrirDetalhes(pet: PetDoador): void {
+    this.petDetalhes = pet;
+    this.showDetalhes = true;
+  }
+
+  fecharDetalhes(): void {
+    this.showDetalhes = false;
+    this.petDetalhes = null;
+  }
+
+  textoOuNaoInformado(value: string | null | undefined): string {
+    const texto = String(value || '').trim();
+    return texto ? texto : 'Não informado';
+  }
+
+  simNaoOuNaoInformado(value: boolean | null | undefined): string {
+    if (value === true) {
+      return 'Sim';
+    }
+
+    if (value === false) {
+      return 'Não';
+    }
+
+    return 'Não informado';
+  }
+
+  rotuloGenero(value: string | null | undefined): string {
+    const chave = String(value || '')
+      .trim()
+      .toLocaleLowerCase('pt-BR')
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '');
+
+    if (chave === 'macho') {
+      return 'Macho';
+    }
+
+    if (chave === 'femea') {
+      return 'Fêmea';
+    }
+
+    return 'Não informado';
   }
 
   @HostListener('document:keydown.escape')

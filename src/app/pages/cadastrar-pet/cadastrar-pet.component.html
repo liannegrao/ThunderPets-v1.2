@@ -302,12 +302,26 @@
             <div class="form-group">
               <label>Gênero</label>
 
-              <div class="option-grid disabled">
+              <div class="option-grid">
 
                 <button
                   type="button"
                   class="option-card"
-                  [disabled]="true">
+                  [class.selected]="!petForm.get('genero')?.value"
+                  [attr.aria-pressed]="!petForm.get('genero')?.value"
+                  (click)="selecionarGenero(null)">
+
+                  <span class="option-icon" aria-hidden="true">❔</span>
+                  <span class="option-text">Não informado</span>
+
+                </button>
+
+                <button
+                  type="button"
+                  class="option-card"
+                  [class.selected]="petForm.get('genero')?.value === 'macho'"
+                  [attr.aria-pressed]="petForm.get('genero')?.value === 'macho'"
+                  (click)="selecionarGenero('macho')">
 
                   <span class="option-icon" aria-hidden="true">♂️</span>
                   <span class="option-text">Macho</span>
@@ -317,7 +331,9 @@
                 <button
                   type="button"
                   class="option-card"
-                  [disabled]="true">
+                  [class.selected]="petForm.get('genero')?.value === 'femea'"
+                  [attr.aria-pressed]="petForm.get('genero')?.value === 'femea'"
+                  (click)="selecionarGenero('femea')">
 
                   <span class="option-icon" aria-hidden="true">♀️</span>
                   <span class="option-text">Fêmea</span>
@@ -327,7 +343,7 @@
               </div>
 
               <small class="field-hint">
-                Informação ainda indisponível no cadastro.
+                Opcional. Animais antigos permanecem como não informado.
               </small>
             </div>
 
@@ -374,6 +390,36 @@
               <small class="field-hint">
                 Opções desmarcadas não confirmam a condição de saúde do animal.
               </small>
+
+            </div>
+
+            <div class="form-group">
+
+              <label for="saude">
+                Saúde (opcional)
+              </label>
+
+              <textarea
+                id="saude"
+                formControlName="saude"
+                placeholder="Descreva a condição de saúde informada pelo responsável. Deixe em branco se não souber."
+                rows="3">
+              </textarea>
+
+            </div>
+
+            <div class="form-group">
+
+              <label for="cuidados">
+                Cuidados específicos (opcional)
+              </label>
+
+              <textarea
+                id="cuidados"
+                formControlName="cuidados"
+                placeholder="Ex: ração específica, acompanhamento veterinário, restrições de passeio..."
+                rows="3">
+              </textarea>
 
             </div>
 
@@ -494,6 +540,42 @@
 
         <form [formGroup]="petForm" class="step-form">
 
+          <!-- HISTÓRIA -->
+          <div class="form-row">
+
+            <div class="form-group full-width">
+
+              <label for="historia">História do animal (opcional)</label>
+
+              <textarea
+                id="historia"
+                formControlName="historia"
+                placeholder="Conte apenas o que você sabe sobre a história do animal. Não invente informações."
+                rows="3">
+              </textarea>
+
+            </div>
+
+          </div>
+
+          <!-- CASA IDEAL -->
+          <div class="form-row">
+
+            <div class="form-group full-width">
+
+              <label for="casaIdeal">Lar ideal (opcional)</label>
+
+              <textarea
+                id="casaIdeal"
+                formControlName="casaIdeal"
+                placeholder="Ex: casa com quintal, ambiente calmo, convívio com crianças..."
+                rows="3">
+              </textarea>
+
+            </div>
+
+          </div>
+
           <!-- DESCRIÇÃO -->
           <div class="form-row">
 
@@ -554,10 +636,10 @@
                 type="text"
                 id="contato"
                 formControlName="contato"
-                placeholder="(71) 99999-9999">
+                placeholder="Não informado no seu cadastro">
 
               <small class="field-hint">
-                Informação de contato não disponível no cadastro do pet.
+                Telefone do seu cadastro de usuário. Não é gravado no animal e não aparece no "Ver detalhes" público.
               </small>
 
             </div>
@@ -595,64 +677,73 @@
               </p>
             </div>
 
-            <label
-              class="photo-upload-placeholder"
-              for="pet-foto">
+            <div
+              class="photo-upload-frame"
+              [class.has-photo]="!!selectedImages">
 
-              <input
-                id="pet-foto"
-                type="file"
-                class="visually-hidden-file"
-                accept="image/jpeg,image/png,image/webp"
-                [disabled]="isSaving || isLoadingPet"
-                (change)="onFileSelected($event)">
+              <label
+                class="photo-upload-area"
+                for="pet-foto">
 
-              <span class="upload-icon" aria-hidden="true">
-                📸
-              </span>
+                <input
+                  id="pet-foto"
+                  type="file"
+                  class="visually-hidden-file"
+                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                  [disabled]="isSaving || isLoadingPet"
+                  (change)="onFileSelected($event)">
 
-              <span class="upload-label">
-                Selecionar uma foto do pet
-              </span>
+                <img
+                  *ngIf="selectedImages"
+                  class="photo-preview-fill"
+                  [src]="selectedImages"
+                  alt="Pré-visualização da foto do animal">
 
-              <small>
-                JPG, PNG ou WEBP - máximo 5 MB
-              </small>
+                <span
+                  class="photo-upload-empty"
+                  *ngIf="!selectedImages">
 
-            </label>
+                  <span class="upload-icon" aria-hidden="true">
+                    📸
+                  </span>
 
-            <!-- CARREGANDO IMAGEM -->
+                  <span class="upload-label">
+                    Selecionar uma foto do pet
+                  </span>
+
+                  <small>
+                    JPG, PNG ou WEBP - máximo 5 MB
+                  </small>
+
+                </span>
+
+                <span
+                  class="photo-upload-overlay"
+                  *ngIf="selectedImages">
+
+                  <span class="upload-botao">Trocar foto</span>
+                  <span class="upload-arquivo">{{ nomeArquivoFoto }}</span>
+
+                </span>
+
+              </label>
+
+              <button
+                type="button"
+                class="remove-image-btn"
+                *ngIf="selectedImages"
+                [disabled]="isSaving"
+                (click)="removeImage()">
+                Remover foto
+              </button>
+
+            </div>
+
             <div
               class="loading-message"
               *ngIf="isReadingPhoto">
 
               Carregando imagem...
-
-            </div>
-
-            <!-- PRÉ-VISUALIZAÇÃO -->
-            <div class="selected-images" *ngIf="selectedImages">
-
-              <h4>📸 Foto Selecionada:</h4>
-
-              <div class="image-preview">
-
-                <img
-                  [src]="selectedImages"
-                  alt="Foto do pet">
-
-                <button
-                  type="button"
-                  class="remove-image-btn"
-                  [disabled]="isSaving"
-                  (click)="removeImage()"
-                  aria-label="Remover foto">
-
-                  ❌
-
-                </button>
-
-              </div>
 
             </div>
 

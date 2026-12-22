@@ -108,11 +108,24 @@
             <p class="pet-description">{{ pet.descricao | slice:0:100 }}...</p>
           </div>
 
-          <div class="pet-actions" *ngIf="pet.status === 'disponivel'">
-            <button class="btn-outline" type="button" (click)="editarPet(pet)">
+          <div class="pet-actions">
+            <button class="btn-outline" type="button" (click)="abrirDetalhes(pet)">
+              Ver detalhes
+            </button>
+            <button
+              class="btn-outline"
+              type="button"
+              *ngIf="pet.status !== 'adotado'"
+              (click)="editarPet(pet)">
               Editar
             </button>
-            <!-- Botão removido: só mediadores podem marcar como adotado -->
+            <button
+              class="btn-outline"
+              type="button"
+              *ngIf="pet.status !== 'adotado'"
+              (click)="excluirPet(pet)">
+              Excluir
+            </button>
           </div>
         </div>
       </div>
@@ -193,6 +206,36 @@
       <button class="btn-primary" (click)="fecharModal()">
         Entendi
       </button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" *ngIf="showDetalhes && petDetalhes" (click)="fecharDetalhes()">
+  <div class="modal-content" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+    <div class="modal-header">
+      <h2>{{ petDetalhes.nome }}</h2>
+      <button class="modal-close" type="button" (click)="fecharDetalhes()">&times;</button>
+    </div>
+    <div class="modal-body detalhes-pet">
+      <p><strong>Raça:</strong> {{ textoOuNaoInformado(petDetalhes.raca) }}</p>
+      <p><strong>Idade:</strong> {{ petDetalhes.idade == null ? 'Não informado' : petDetalhes.idade + ' meses' }}</p>
+      <p><strong>Porte:</strong> {{ textoOuNaoInformado(petDetalhes.porte) }}</p>
+      <p><strong>Gênero:</strong> {{ rotuloGenero(petDetalhes.genero) }}</p>
+      <p><strong>Energia:</strong> {{ textoOuNaoInformado(petDetalhes.energia) }}</p>
+      <p><strong>Localização:</strong> {{ textoOuNaoInformado(petDetalhes.localizacao) }}</p>
+      <p><strong>Personalidade:</strong> {{ textoOuNaoInformado(petDetalhes.personalidade) }}</p>
+      <p><strong>Descrição:</strong> {{ textoOuNaoInformado(petDetalhes.descricao) }}</p>
+      <p><strong>Saúde:</strong> {{ textoOuNaoInformado(petDetalhes.saude) }}</p>
+      <p><strong>Vacinação:</strong> {{ simNaoOuNaoInformado(petDetalhes.vacinado) }}</p>
+      <p><strong>Vermifugação:</strong> {{ simNaoOuNaoInformado(petDetalhes.vermifugado) }}</p>
+      <p><strong>Castração:</strong> {{ simNaoOuNaoInformado(petDetalhes.castrado) }}</p>
+      <p><strong>Cuidados específicos:</strong> {{ textoOuNaoInformado(petDetalhes.cuidados) }}</p>
+      <p><strong>Necessidades especiais:</strong> {{ textoOuNaoInformado(petDetalhes.necessidadesEspeciais) }}</p>
+      <p><strong>História:</strong> {{ textoOuNaoInformado(petDetalhes.historia) }}</p>
+      <p><strong>Lar ideal:</strong> {{ textoOuNaoInformado(petDetalhes.casaIdeal) }}</p>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-primary" type="button" (click)="fecharDetalhes()">Fechar</button>
     </div>
   </div>
 </div>

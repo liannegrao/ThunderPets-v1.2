@@ -7,6 +7,7 @@ import { PetsService, Pet } from '../../services/pets.service';
 import { DepoimentoService } from '../../services/depoimento.service';
 import { AdocaoService } from '../../services/adocao.service';
 import { AuthService } from '../../services/auth.service';
+import { DialogService } from '../../services/dialog.service';
 import { AnimaisApiService } from '../../services/animais-api.service';
 import {
   ItemMatching,
@@ -133,7 +134,8 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     private depoimentoService: DepoimentoService,
     private adocaoService: AdocaoService,
     private authService: AuthService,
-    private animaisApi: AnimaisApiService
+    private animaisApi: AnimaisApiService,
+    private dialog: DialogService
   ) {}
 
   ngOnInit() {
@@ -267,6 +269,59 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
 
   textoInformado(value: string | null | undefined): boolean {
     return !!value && value.trim().length > 0 && value.trim().toLowerCase() !== 'nao-informado';
+  }
+
+  textoOuNaoInformado(value: string | null | undefined): string {
+    return this.textoInformado(value) ? String(value).trim() : 'Não informado';
+  }
+
+  simNaoOuNaoInformado(value: boolean | null | undefined): string {
+    if (value === true) {
+      return 'Sim';
+    }
+
+    if (value === false) {
+      return 'Não';
+    }
+
+    return 'Não informado';
+  }
+
+  rotuloGenero(value: string | null | undefined): string {
+    const chave = String(value || '')
+      .trim()
+      .toLocaleLowerCase('pt-BR')
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '');
+
+    if (chave === 'macho') {
+      return 'Macho';
+    }
+
+    if (chave === 'femea') {
+      return 'Fêmea';
+    }
+
+    return 'Não informado';
+  }
+
+  rotuloEnergia(energia: string | null | undefined): string {
+    switch (String(energia || '').trim().toLowerCase()) {
+      case 'baixo':
+      case 'baixa':
+      case 'calmo-caseiro':
+        return 'Baixa';
+      case 'medio':
+      case 'médio':
+      case 'moderado':
+        return 'Média';
+      case 'alto':
+      case 'alta':
+      case 'ativo-aventurado':
+        return 'Alta';
+      default:
+        return 'Não informado';
+    }
   }
 
   private get maxShowcaseIndex(): number {
@@ -407,7 +462,7 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     if (currentUser.role !== 'adotante') {
-      alert('Somente um adotante autenticado pode solicitar adoção.');
+      this.dialog.aviso('Somente um adotante autenticado pode solicitar adoção.');
       return;
     }
 
@@ -423,7 +478,7 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
         ]);
       },
       error: () => {
-        alert('Erro ao enviar solicitação de adoção. Tente novamente.');
+        this.dialog.erro('Erro ao enviar solicitação de adoção. Tente novamente.');
       }
     });
 

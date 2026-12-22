@@ -415,37 +415,42 @@
           <div class="pet-info-grid">
             <div class="info-card">
               <h3>Dados básicos</h3>
-              <p><strong>Raça:</strong> {{ selectedPet.raca }}</p>
+              <p><strong>Raça:</strong> {{ textoOuNaoInformado(selectedPet.raca) }}</p>
               <p>
-  <strong>Idade:</strong>
-  {{ selectedPet.idade == null
-    ? 'Não informada'
-    : calcularIdade(selectedPet.idade) }}
-</p>
-              <p><strong>Porte:</strong> {{ capitalize(selectedPet.porte) }}</p>
-              <p><strong>Perfil:</strong> {{ capitalize(selectedPet.energia) }}</p>
+                <strong>Idade:</strong>
+                {{ selectedPet.idade == null
+                  ? 'Não informado'
+                  : calcularIdade(selectedPet.idade) }}
+              </p>
+              <p><strong>Porte:</strong> {{ textoOuNaoInformado(selectedPet.porte) }}</p>
+              <p><strong>Gênero:</strong> {{ rotuloGenero(selectedPet.genero) }}</p>
+              <p><strong>Energia:</strong> {{ rotuloEnergia(selectedPet.energia) }}</p>
+              <p><strong>Localização:</strong> {{ textoOuNaoInformado(selectedPet.localizacao) }}</p>
             </div>
 
             <div class="info-card">
-              <h3>Personalidade</h3>
-              <p>{{ selectedPet.personalidade || selectedPet.descricao || 'Não informada' }}</p>
+              <h3>Temperamento</h3>
+              <p>{{ textoOuNaoInformado(selectedPet.personalidade) }}</p>
             </div>
 
             <div class="info-card">
               <h3>Saúde</h3>
-              <p>{{ selectedPet.saude }}</p>
-              <h4>Cuidados Específicos</h4>
-              <p>{{ selectedPet.cuidados }}</p>
+              <p>{{ textoOuNaoInformado(selectedPet.saude) }}</p>
+              <p><strong>Vacinação:</strong> {{ simNaoOuNaoInformado(selectedPet.vacinado) }}</p>
+              <p><strong>Vermifugação:</strong> {{ simNaoOuNaoInformado(selectedPet.vermifugado) }}</p>
+              <p><strong>Castração:</strong> {{ simNaoOuNaoInformado(selectedPet.castrado) }}</p>
+              <h4>Cuidados específicos</h4>
+              <p>{{ textoOuNaoInformado(selectedPet.cuidados) }}</p>
             </div>
 
             <div class="info-card full-width">
               <h3>Lar ideal</h3>
-              <p>{{ selectedPet.casaIdeal }}</p>
+              <p>{{ textoOuNaoInformado(selectedPet.casaIdeal) }}</p>
             </div>
 
             <div class="info-card full-width">
               <h3>História</h3>
-              <p>{{ selectedPet.historia }}</p>
+              <p>{{ textoOuNaoInformado(selectedPet.historia) }}</p>
             </div>
           </div>
         </div>
